@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#e2492b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kalorie">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Kalorie i serie</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121315);--ink:light-dark(#17171a,#f1efec);--mute:light-dark(#62626a,#a3a2a8);--line:light-dark(#e6e4e0,#2a2b2f);--card:light-dark(#f6f5f3,#1b1c1f);--acc:light-dark(#e2492b,#c63e22);--acc2:light-dark(#b8341a,#ff8a6b);--bandink:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+.band{background:var(--acc);color:var(--bandink);padding:calc(14px + env(safe-area-inset-top)) 0 0}
+.wrap{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+main.wrap{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+#install{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px;border:2px solid var(--acc)}
+#install[hidden]{display:none}
+#install p{margin:0;flex:1 1 220px;font-size:15px}
+#install button,.bk button,.bk label.btn{min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);padding:0 14px;font-weight:600;font-size:15px;color:var(--ink);display:inline-flex;align-items:center;flex:none;cursor:pointer}
+#install .pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.bk{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.bk input{display:none}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.brand{font:700 20px/1 "Barlow Condensed",sans-serif;letter-spacing:.01em}
+.dnav{display:flex;align-items:center;gap:4px}
+.dnav button{background:rgb(255 255 255/.16);border:0;border-radius:10px;min-height:44px;min-width:44px;color:#fff;font-weight:600;padding:0 12px;font-size:17px}
+.dnav .dlabel{min-width:150px}
+.kc{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-top:18px}
+.big{font:700 clamp(64px,17vw,104px)/.9 "Barlow Condensed",sans-serif}
+.unit{font:600 24px "Barlow Condensed",sans-serif;opacity:.85}
+.leftt{font:600 22px/1.2 "Barlow Condensed",sans-serif;text-align:right}
+.bar{height:14px;background:rgb(0 0 0/.18);border-radius:8px;margin:14px 0 10px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:#fff;border-radius:8px;transition:width .3s}
+.bar.over i{background:#1d1d1f}
+.macros{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:15px}
+.macros b{font-weight:600}
+.tabs{display:flex;gap:4px;margin-top:16px}
+.tabs a{flex:1;text-align:center;padding:12px;color:#fff;text-decoration:none;font:700 20px/1 "Barlow Condensed",sans-serif;border-radius:12px 12px 0 0;opacity:.8}
+.tabs a.on{background:var(--bg);color:var(--ink);opacity:1}
+main{padding-top:18px;padding-bottom:40px}
+.card{background:var(--card);border-radius:14px;padding:14px}
+form.card{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute);flex:1 1 66px}
+label.grow{flex:1 1 100%}
+input,select{font-size:16px;min-height:46px;padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%}
+input:focus,select:focus{border-color:var(--acc)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;flex:1 1 100%}
+.btns button,.again{min-height:46px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);padding:0 16px;font-weight:600}
+.btns .pri{background:var(--acc);border-color:var(--acc);color:#fff;flex:1}
+.note{font-size:14px;color:var(--mute);margin:0;flex:1 1 100%}
+.note:empty{display:none}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0 4px}
+.chips:empty{display:none}
+.chips button{flex:none;border:1.5px solid var(--line);background:var(--bg);border-radius:999px;min-height:40px;padding:0 14px;font-size:15px;white-space:nowrap}
+.chips button small{color:var(--mute);margin-left:6px}
+.chips .lbl{flex:none;align-self:center;font-size:14px;color:var(--mute)}
+.grp{margin-top:22px}
+h3{display:flex;justify-content:space-between;gap:10px;font:700 22px/1.1 "Barlow Condensed",sans-serif;margin:0 0 6px;padding-bottom:6px;border-bottom:2px solid var(--ink)}
+h3 span{color:var(--mute);font-weight:600;font-size:18px}
+h2{font:700 30px/1.05 "Barlow Condensed",sans-serif;margin:36px 0 10px}
+.item{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);min-height:52px}
+.item .body{flex:1;text-align:left;background:none;border:0;padding:8px 0;display:flex;flex-direction:column;font-size:17px}
+.item small{color:var(--mute);font-size:14px}
+.item b{font:700 22px "Barlow Condensed",sans-serif}
+.x{background:none;border:0;width:44px;height:44px;font-size:24px;color:var(--mute);border-radius:10px}
+.x:hover{color:var(--acc2)}
+.set .n{width:30px;height:30px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:600;font-size:14px;flex:none}
+.set .body{font:600 22px "Barlow Condensed",sans-serif}
+.again{margin-top:8px;width:100%;border-style:dashed;color:var(--acc2)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:18px}
+.stats div{background:var(--card);border-radius:12px;padding:10px 12px;font-size:14px;color:var(--mute)}
+.stats b{display:block;font:700 32px/1 "Barlow Condensed",sans-serif;color:var(--ink)}
+.empty{color:var(--mute);padding:24px 0;margin:0}
+.wk{display:grid;grid-template-columns:4.5em minmax(0,1fr) 4.5em;align-items:center;gap:10px;min-height:40px;width:100%;background:none;border:0;padding:0;text-align:left}
+.wk .tr{height:22px;background:var(--card);border-radius:6px;position:relative;overflow:hidden}
+.wk .tr i{position:absolute;inset:0 auto 0 0;background:var(--acc);border-radius:6px}
+.wk .tr i.over{background:var(--acc2)}
+.wk .tr u{position:absolute;top:0;bottom:0;border-left:2px dashed var(--ink);opacity:.5}
+.wk .v{text-align:right;font-weight:600}
+.wk.cur span:first-child{font-weight:600;color:var(--acc2)}
+details.card{margin-top:28px}
+summary{font-weight:600;cursor:pointer;min-height:30px}
+.cfg{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 6px 24px rgb(0 0 0/.25);z-index:5}
+#toast[hidden]{display:none}
+#toast button{background:none;border:0;color:var(--acc);font-weight:600;min-height:44px;padding:0 12px}
+.editing{outline:2px solid var(--acc)}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <div class="top">
+   <span class="brand">Kalorie i serie</span>
+   <div class="dnav"><button id="prev" aria-label="Poprzedni dzień">‹</button><button id="today" class="dlabel" title="Wróć do dziś">Dziś</button><button id="next" aria-label="Następny dzień">›</button></div>
+  </div>
+  <div class="kc">
+   <div><span id="eaten" class="big">0</span> <span class="unit">kcal</span></div>
+   <div id="left" class="leftt"></div>
+  </div>
+  <div class="bar" id="bar"><i id="fill"></i></div>
+  <div class="macros" id="macros"></div>
+  <nav class="tabs"><a href="#posilki" id="t-posilki">Posiłki</a><a href="#trening" id="t-trening">Trening</a></nav>
+ </div>
+</header>
+<main class="wrap">
+ <div id="install" class="card" hidden><p id="install-t"></p><button id="install-go" class="pri" hidden>Zainstaluj</button><button id="install-x">Później</button></div>
+ <section id="v-posilki">
+  <form id="mf" class="card" autocomplete="off">
+   <label class="grow">Produkt lub danie<input id="m-name" required placeholder="np. owsianka z bananem, 200 g kurczaka"></label>
+   <label>kcal<input id="m-kcal" type="number" inputmode="decimal" min="0" step="any" required></label>
+   <label>Białko g<input id="m-p" type="number" inputmode="decimal" min="0" step="any"></label>
+   <label>Węgle g<input id="m-c" type="number" inputmode="decimal" min="0" step="any"></label>
+   <label>Tłuszcz g<input id="m-f" type="number" inputmode="decimal" min="0" step="any"></label>
+   <label class="grow">Posiłek<select id="m-type"></select></label>
+   <div class="btns">
+    <button type="button" id="m-cancel" hidden>Anuluj</button>
+    <button type="submit" id="m-save" class="pri">Dodaj posiłek</button>
+   </div>
+  </form>
+  <div id="recent" class="chips"></div>
+  <div id="meals"></div>
+ </section>
+
+ <section id="v-trening" hidden>
+  <form id="sf" class="card" autocomplete="off">
+   <label class="grow">Ćwiczenie<input id="s-ex" list="exlist" required placeholder="np. Przysiad, Wyciskanie leżąc"></label>
+   <label>Ciężar kg<input id="s-w" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></label>
+   <label>Powtórzenia<input id="s-r" type="number" inputmode="numeric" min="1" step="1" required></label>
+   <div class="btns"><button type="submit" class="pri">Dodaj serię</button></div>
+   <p id="s-hint" class="note"></p>
+  </form>
+  <datalist id="exlist"></datalist>
+  <div id="tsum"></div>
+  <div id="sets"></div>
+ </section>
+
+ <h2>Ostatnie 7 dni</h2>
+ <div id="week"></div>
+
+ <details class="card">
+  <summary>Cele i kopia zapasowa</summary>
+  <div class="cfg">
+   <label>Kalorie kcal<input id="cfg-goal" type="number" inputmode="numeric" min="500" step="50"></label>
+   <label>Białko g<input id="cfg-prot" type="number" inputmode="numeric" min="0" step="5"></label>
+  </div>
+  <p class="note" style="margin-top:14px">Wszystkie wpisy są zapisane tylko w tym telefonie. Co jakiś czas zrób kopię — przyda się przy zmianie telefonu albo czyszczeniu przeglądarki.</p>
+  <div class="bk"><button id="exp" type="button">Zapisz kopię (plik)</button><label class="btn" for="imp">Wczytaj kopię</label><input id="imp" type="file" accept="application/json,.json"></div>
+  <p id="bk-msg" class="note" style="margin-top:8px"></p>
+ </details>
+ <p id="status" class="note" style="margin-top:14px"></p>
+</main>
+<div id="toast" hidden role="status"><span id="toast-t"></span><button id="toast-u">Cofnij</button></div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const shift=(k,n)=>{const d=parse(k);d.setDate(d.getDate()+n);return key(d)};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:0};
+const fmt=n=>Math.round(n).toLocaleString('pl-PL');
+const f1=n=>(+n||0).toLocaleString('pl-PL',{maximumFractionDigits:2});
+const norm=s=>s.trim().toLowerCase();
+const cap=s=>{s=s.trim().replace(/\s+/g,' ');return s.charAt(0).toUpperCase()+s.slice(1)};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const TYPES=['Śniadanie','Drugie śniadanie','Obiad','Przekąska','Kolacja'];
+
+let day=key(new Date()),editing=null,db=null,base=null;
+const pending=[];
+const S={meals:new Map(),sets:new Map(),cfg:{goal:2500,prot:140}};
+
+const LS='kalorie-serie-v1';
+try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){(j.meals||[]).forEach(m=>S.meals.set(m.id,m));(j.sets||[]).forEach(s=>S.sets.set(s.id,s));if(j.cfg)Object.assign(S.cfg,j.cfg)}}catch(e){}
+const cache=()=>{try{localStorage.setItem(LS,JSON.stringify({meals:[...S.meals.values()],sets:[...S.sets.values()],cfg:S.cfg}))}catch(e){}};
+const status=t=>{$('status').textContent=t};
+
+const path=(k,id)=>k==='cfg'?base+'/settings':base+'/lists/'+k+'/'+id;
+function exec(op){
+ if(!db)return;
+ const ref=db.doc(path(op.k,op.id));
+ Promise.resolve(op.del?ref.delete():ref.set(op.v)).catch(e=>status('Nie udało się zapisać: '+(e&&e.message||e)));
+}
+function put(k,v){S[k].set(v.id,v);cache();render();exec({k,id:v.id,v})}
+function del(k,id){const old=S[k].get(id);if(!old)return;S[k].delete(id);cache();render();exec({k,id,del:1});toast('Usunięto',()=>put(k,old))}
+function saveCfg(){cache();render();exec({k:'cfg',v:{...S.cfg}})}
+
+let tt;
+function toast(t,undo){$('toast-t').textContent=t;$('toast').hidden=false;$('toast-u').onclick=()=>{undo();$('toast').hidden=true};clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,5000)}
+
+$('m-type').innerHTML=TYPES.map(t=>`<option>${t}</option>`).join('');
+{const h=new Date().getHours();$('m-type').value=h<10?TYPES[0]:h<12?TYPES[1]:h<16?TYPES[2]:h<18?TYPES[3]:TYPES[4]}
+
+const macroTxt=m=>[['B',m.p],['W',m.c],['T',m.f]].filter(x=>num(x[1])).map(x=>x[0]+' '+f1(num(x[1]))+' g').join(' · ');
+
+function render(){
+ const today=key(new Date());
+ $('today').textContent=day===today?'Dziś':day===shift(today,-1)?'Wczoraj':parse(day).toLocaleDateString('pl-PL',{weekday:'short',day:'numeric',month:'short'});
+ const goal=num(S.cfg.goal)||2500;
+ const ms=[...S.meals.values()].filter(m=>m.date===day).sort((a,b)=>a.t-b.t);
+ const tot=ms.reduce((a,m)=>({k:a.k+num(m.kcal),p:a.p+num(m.p),c:a.c+num(m.c),f:a.f+num(m.f)}),{k:0,p:0,c:0,f:0});
+ $('eaten').textContent=fmt(tot.k);
+ const left=goal-tot.k;
+ $('left').textContent=left>=0?`zostało ${fmt(left)} z ${fmt(goal)}`:`${fmt(-left)} ponad cel ${fmt(goal)}`;
+ $('fill').style.width=Math.min(100,tot.k/goal*100)+'%';
+ $('bar').classList.toggle('over',left<0);
+ $('macros').innerHTML=[['Białko',tot.p,num(S.cfg.prot)],['Węglowodany',tot.c],['Tłuszcz',tot.f]].map(([n,v,g])=>`<span><b>${fmt(v)}${g?' / '+fmt(g):''} g</b> ${n.toLowerCase()}</span>`).join('');
+
+ $('meals').innerHTML=TYPES.map(ty=>{
+  const l=ms.filter(m=>(TYPES.includes(m.type)?m.type:'Przekąska')===ty);if(!l.length)return'';
+  return `<div class="grp"><h3>${ty}<span>${fmt(l.reduce((a,m)=>a+num(m.kcal),0))} kcal</span></h3>${l.map(m=>`<div class="item${editing===m.id?' editing':''}" data-id="${esc(m.id)}"><button class="body" data-edit title="Edytuj">${esc(m.name)}<small>${esc(macroTxt(m))}</small></button><b>${fmt(num(m.kcal))}</b><button class="x" data-del aria-label="Usuń ${esc(m.name)}">×</button></div>`).join('')}</div>`;
+ }).join('')||'<p class="empty">Nic jeszcze nie wpisano na ten dzień. Dodaj pierwszy posiłek powyżej.</p>';
+
+ const seen=new Map();
+ [...S.meals.values()].sort((a,b)=>b.t-a.t).forEach(m=>{const k=norm(m.name);if(!seen.has(k))seen.set(k,m)});
+ const rec=[...seen.values()].slice(0,12);
+ $('recent').innerHTML=rec.length?'<span class="lbl">Szybko dodaj:</span>'+rec.map(m=>`<button data-id="${esc(m.id)}">${esc(m.name)}<small>${fmt(num(m.kcal))}</small></button>`).join(''):'';
+
+ const all=[...S.sets.values()];
+ const ss=all.filter(s=>s.date===day).sort((a,b)=>a.t-b.t);
+ const exs=[];ss.forEach(s=>{if(!exs.some(e=>norm(e)===norm(s.ex)))exs.push(s.ex)});
+ const vol=ss.reduce((a,s)=>a+num(s.w)*num(s.r),0);
+ $('tsum').innerHTML=ss.length?`<div class="stats"><div><b>${exs.length}</b>ćwiczeń</div><div><b>${ss.length}</b>serii</div><div><b>${fmt(vol)}</b>kg objętości</div></div>`:'';
+ $('sets').innerHTML=exs.map(e=>{
+  const l=ss.filter(s=>norm(s.ex)===norm(e));
+  const pr=Math.max(0,...all.filter(s=>norm(s.ex)===norm(e)).map(s=>num(s.w)));
+  return `<div class="grp"><h3>${esc(e)}<span>${pr?'rekord '+f1(pr)+' kg':''}</span></h3>${l.map((s,i)=>`<div class="item set" data-id="${esc(s.id)}"><span class="n">${i+1}</span><span class="body">${num(s.w)?f1(num(s.w))+' kg':'bez obciążenia'} × ${fmt(num(s.r))}</span><button class="x" data-sdel aria-label="Usuń serię">×</button></div>`).join('')}<button class="again" data-again="${esc(l[l.length-1].id)}">+ Seria jak ostatnia</button></div>`;
+ }).join('')||'<p class="empty">Brak serii na ten dzień. Wpisz ćwiczenie, ciężar i powtórzenia.</p>';
+
+ const names=new Map();all.forEach(s=>names.set(norm(s.ex),s.ex));
+ $('exlist').innerHTML=[...names.values()].sort((a,b)=>a.localeCompare(b,'pl')).map(n=>`<option value="${esc(n)}">`).join('');
+
+ const days=[];for(let i=6;i>=0;i--)days.push(shift(day,-i));
+ const kc=days.map(d=>[...S.meals.values()].filter(m=>m.date===d).reduce((a,m)=>a+num(m.kcal),0));
+ const top=Math.max(goal*1.15,...kc);
+ $('week').innerHTML=days.map((d,i)=>`<button class="wk${d===day?' cur':''}" data-day="${d}"><span>${parse(d).toLocaleDateString('pl-PL',{weekday:'short',day:'numeric'})}</span><span class="tr"><i class="${kc[i]>goal?'over':''}" style="width:${kc[i]/top*100}%"></i><u style="left:${goal/top*100}%"></u></span><span class="v">${kc[i]?fmt(kc[i]):'–'}</span></button>`).join('')+'<p class="note" style="margin-top:6px">Przerywana linia to cel dzienny. Kliknij dzień, żeby go otworzyć.</p>';
+
+ hint();
+}
+
+function hint(){
+ const e=norm($('s-ex').value);
+ if(!e){$('s-hint').textContent='';return}
+ const prev=[...S.sets.values()].filter(s=>norm(s.ex)===e&&s.date<day);
+ if(!prev.length){$('s-hint').textContent='Nowe ćwiczenie — powodzenia.';return}
+ const d=prev.reduce((a,s)=>s.date>a?s.date:a,'');
+ const l=prev.filter(s=>s.date===d).sort((a,b)=>a.t-b.t);
+ $('s-hint').textContent='Poprzednio ('+parse(d).toLocaleDateString('pl-PL',{day:'numeric',month:'short'})+'): '+l.map(s=>(num(s.w)?f1(num(s.w))+' kg':'bez obc.')+' × '+num(s.r)).join(', ');
+}
+
+function fillCfg(){$('cfg-goal').value=S.cfg.goal;$('cfg-prot').value=S.cfg.prot}
+['goal','prot'].forEach(k=>$('cfg-'+k).addEventListener('change',e=>{const v=num(e.target.value);if(v>0){S.cfg[k]=v;saveCfg()}}));
+
+function resetMeal(){['m-name','m-kcal','m-p','m-c','m-f'].forEach(i=>$(i).value='');editing=null;$('m-save').textContent='Dodaj posiłek';$('m-cancel').hidden=true}
+$('mf').addEventListener('submit',e=>{
+ e.preventDefault();
+ const old=editing&&S.meals.get(editing);
+ const name=cap($('m-name').value);if(!name)return;
+ put('meals',{id:old?old.id:uid(),date:old?old.date:day,t:old?old.t:Date.now(),name,kcal:num($('m-kcal').value),p:num($('m-p').value),c:num($('m-c').value),f:num($('m-f').value),type:$('m-type').value});
+ resetMeal();render();
+});
+$('m-cancel').onclick=()=>{resetMeal();render()};
+
+$('meals').addEventListener('click',e=>{
+ const it=e.target.closest('.item');if(!it)return;const m=S.meals.get(it.dataset.id);if(!m)return;
+ if(e.target.closest('[data-del]')){if(editing===m.id)resetMeal();del('meals',m.id);return}
+ if(e.target.closest('[data-edit]')){
+  editing=m.id;$('m-name').value=m.name;$('m-kcal').value=num(m.kcal);$('m-p').value=num(m.p)||'';$('m-c').value=num(m.c)||'';$('m-f').value=num(m.f)||'';$('m-type').value=TYPES.includes(m.type)?m.type:'Przekąska';
+  $('m-save').textContent='Zapisz zmiany';$('m-cancel').hidden=false;render();$('mf').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});
+ }
+});
+$('recent').addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;const m=S.meals.get(b.dataset.id);if(!m)return;
+ const n={...m,id:uid(),date:day,t:Date.now(),type:$('m-type').value};put('meals',n);toast('Dodano: '+m.name,()=>del('meals',n.id));
+});
+
+$('sf').addEventListener('submit',e=>{
+ e.preventDefault();
+ const ex=cap($('s-ex').value),r=num($('s-r').value);if(!ex||!r)return;
+ const known=[...S.sets.values()].find(s=>norm(s.ex)===norm(ex));
+ put('sets',{id:uid(),date:day,t:Date.now(),ex:known?known.ex:ex,w:num($('s-w').value),r});
+ $('s-r').select();
+});
+$('s-ex').addEventListener('input',hint);
+$('sets').addEventListener('click',e=>{
+ const a=e.target.closest('[data-again]');
+ if(a){const s=S.sets.get(a.dataset.again);if(s)put('sets',{...s,id:uid(),date:day,t:Date.now()});return}
+ const it=e.target.closest('.item');if(it&&e.target.closest('[data-sdel]'))del('sets',it.dataset.id);
+});
+
+$('week').addEventListener('click',e=>{const b=e.target.closest('[data-day]');if(b){day=b.dataset.day;render();scrollTo({top:0})}});
+$('prev').onclick=()=>{day=shift(day,-1);render()};
+$('next').onclick=()=>{day=shift(day,1);render()};
+$('today').onclick=()=>{day=key(new Date());render()};
+
+function route(){const v=location.hash==='#trening'?'trening':'posilki';['posilki','trening'].forEach(x=>{$('v-'+x).hidden=x!==v;$('t-'+x).classList.toggle('on',x===v)})}
+addEventListener('hashchange',route);route();
+fillCfg();render();
+
+// kopia zapasowa
+$('exp').addEventListener('click',async()=>{
+ const data=JSON.stringify({app:'kalorie-serie',v:1,saved:new Date().toISOString(),meals:[...S.meals.values()],sets:[...S.sets.values()],cfg:S.cfg});
+ const name='kalorie-serie-'+key(new Date())+'.json';
+ const file=new File([data],name,{type:'application/json'});
+ try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Kopia: Kalorie i serie'});$('bk-msg').textContent='Kopia gotowa.';return}}catch(e){if(e&&e.name==='AbortError')return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+ $('bk-msg').textContent='Zapisano plik '+name+'.';
+});
+$('imp').addEventListener('change',async e=>{
+ const f=e.target.files[0];if(!f)return;
+ try{
+  const j=JSON.parse(await f.text());
+  if(!j||!Array.isArray(j.meals)||!Array.isArray(j.sets))throw 0;
+  let n=0;
+  j.meals.forEach(m=>{if(m&&m.id&&m.date&&!S.meals.has(m.id)){S.meals.set(m.id,m);n++}});
+  j.sets.forEach(x=>{if(x&&x.id&&x.date&&!S.sets.has(x.id)){S.sets.set(x.id,x);n++}});
+  if(j.cfg&&typeof j.cfg==='object')Object.assign(S.cfg,j.cfg);
+  cache();fillCfg();render();
+  $('bk-msg').textContent='Wczytano '+n+' nowych wpisów (istniejące zostały bez zmian).';
+ }catch(err){$('bk-msg').textContent='To nie wygląda na plik kopii z tej aplikacji.'}
+ e.target.value='';
+});
+
+// instalacja i praca bez internetu
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+{
+ const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+ let dismissed=false;try{dismissed=localStorage.getItem('kis-install-x')==='1'}catch(e){}
+ const box=$('install'),txt=$('install-t'),go=$('install-go');
+ $('install-x').onclick=()=>{box.hidden=true;try{localStorage.setItem('kis-install-x','1')}catch(e){}};
+ if(!standalone&&!dismissed){
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  txt.textContent=ios?'Zainstaluj na iPhonie: w Safari stuknij Udostępnij (kwadrat ze strzałką), potem „Do ekranu początkowego”.':'Zainstaluj aplikację: w menu przeglądarki ⋮ wybierz „Zainstaluj aplikację” albo „Dodaj do ekranu głównego”.';
+  box.hidden=false;
+  let ev=null;
+  addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;txt.textContent='Zainstaluj aplikację na telefonie — będzie działać też bez internetu.';go.hidden=false;box.hidden=false});
+  go.onclick=async()=>{if(!ev)return;ev.prompt();await ev.userChoice;ev=null;box.hidden=true};
+  addEventListener('appinstalled',()=>{box.hidden=true});
+ }
+}
+
+}
+</script>
+</body>
+</html>
