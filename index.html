@@ -186,6 +186,14 @@ div.grow{flex:1 1 100%}
 .adv-m div{background:var(--bg);border-radius:10px;padding:8px 10px}
 .adv-m b{display:block;font:700 22px/1.1 "Barlow Condensed",sans-serif}
 .adv-m span{font-size:13px;color:var(--mute)}
+#pub-f{gap:12px}
+.pub-row{flex:1 1 100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.pub-row label[hidden]{display:none}
+.pub-media{flex:1 1 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+html{scroll-padding-top:110px}
+.media-b{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:8px;min-height:50px;border-radius:12px;border:1.5px dashed #3a3b40;color:var(--ink);font-weight:600;font-size:15px;cursor:pointer;text-align:center;padding:4px 8px}
+.media-b svg{color:var(--acc);flex:none}
+.media-b.on{border-style:solid;border-color:var(--acc);background:rgb(255 90 54/.12)}
 .ai-row{flex:1 1 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .ai-row[hidden]{display:none}
 .ai-row button{min-height:48px;border-radius:12px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);font-weight:600;font-size:15px;padding:4px 8px;line-height:1.2}
@@ -508,14 +516,13 @@ body.locked{overflow:hidden}
    <p class="pub-h" id="pub-h">Pokaż ten trening ekipie</p>
    <div id="pub-off" class="note"></div>
    <form id="pub-f" autocomplete="off" hidden>
-    <div class="grow"><span class="lbl2">Rodzaj treningu</span><div id="pub-kinds" class="kinds" role="radiogroup" aria-label="Rodzaj treningu"></div></div>
-    <label>Czas (min)<input id="pub-dur" type="number" inputmode="numeric" min="1" max="600" placeholder="np. 90"></label>
-    <label id="pub-km-l" hidden>Dystans (km)<input id="pub-km" type="text" inputmode="decimal" maxlength="7" placeholder="np. 5,2"></label>
+    <label class="grow">Rodzaj treningu<input id="pub-kind" maxlength="30" placeholder="Stuknij i wybierz, np. Push, BJJ, Bieganie"></label>
+    <div class="pub-row"><label>Czas (min)<input id="pub-dur" type="number" inputmode="numeric" min="1" max="600" placeholder="np. 90"></label><label id="pub-km-l" hidden>Dystans (km)<input id="pub-km" type="text" inputmode="decimal" maxlength="7" placeholder="np. 5,2"></label></div>
     <label class="grow">Siłownia / klub<input id="pub-gym" maxlength="80" placeholder="Stuknij i wybierz albo wpisz"></label>
     <label class="grow">Komentarz (opcjonalnie)<input id="pub-note" maxlength="500" placeholder="np. nowy rekord w przysiadzie"></label>
-    <div class="grow pub-ph"><span class="lbl2">Zdjęcie (opcjonalnie)</span><label for="pub-photo" class="pick-b">Dodaj zdjęcie z treningu</label><input id="pub-photo" type="file" accept="image/*" hidden></div>
+    <div class="pub-media"><label for="pub-photo" class="media-b" id="lb-photo"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Zdjęcie</span></label><label for="pub-video" class="media-b" id="lb-video"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 10l5-3v10l-5-3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Filmik (do 15 s)</span></label>
+     <input id="pub-photo" type="file" accept="image/*" hidden><input id="pub-video" type="file" accept="video/*" hidden></div>
     <img id="pub-prev" alt="Podgląd zdjęcia" hidden>
-    <div class="grow pub-ph"><span class="lbl2">Filmik (opcjonalnie, maks. 15 s)</span><label for="pub-video" class="pick-b">Dodaj filmik z treningu</label><input id="pub-video" type="file" accept="video/*" hidden></div>
     <video id="pub-vprev" muted playsinline controls hidden></video>
     <div class="btns"><button type="submit" class="pri" id="pub-go">Opublikuj trening</button></div>
     <p id="pub-msg" class="note" role="status"></p>
@@ -541,8 +548,7 @@ body.locked{overflow:hidden}
     <p class="pub-h" id="pl-ft">Kiedy trenujesz?</p>
     <label class="grow">Dzień<input id="pl-day" type="date" required></label>
     <div class="grow"><span class="lbl2">Kiedy możesz (od – do)</span><div id="pl-slots"></div><button type="button" id="pl-addslot" class="pick-b" style="margin-top:6px">+ Dodaj kolejny przedział</button></div>
-    <div class="grow"><span class="lbl2">Jaki trening</span><div id="pl-kinds" class="kinds" role="radiogroup" aria-label="Rodzaj treningu"></div>
-     <input id="pl-kind-x" maxlength="30" placeholder="albo wpisz własny, np. Barki + brzuch" style="margin-top:8px"></div>
+    <label class="grow">Jaki trening<input id="pl-kind" maxlength="30" placeholder="Stuknij i wybierz, np. Push, BJJ, Bieganie"></label>
     <label class="grow">Siłownia / klub (opcjonalnie)<input id="pl-gym" maxlength="80" placeholder="Stuknij i wybierz albo wpisz"></label>
     <label class="grow">Notatka (opcjonalnie)<input id="pl-note" maxlength="200" placeholder="np. szukam kogoś do asekuracji"></label>
     <div class="btns"><button type="button" id="pl-cancel">Anuluj</button><button class="pri" id="pl-save">Zapisz</button></div>

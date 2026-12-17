@@ -1,7 +1,7 @@
 // Ekipa: konta (imię, nazwisko, zdjęcie), wspólne treningi (Supabase).
 // Kalorie zostają tylko w telefonie.
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
-import { gymPicker, loadGyms, addKnownGyms } from './gyms.mjs';
+import { gymPicker, loadGyms, addKnownGyms, listPicker } from './gyms.mjs';
 import { openAdvisor } from './advisor.mjs';
 
 const $ = i => document.getElementById(i);
@@ -389,9 +389,13 @@ function kindLabel(w, withKind = true) {
   if (km && min && w.kind === 'Rower') parts.push(f1(Math.round(km / (min / 60) * 10) / 10) + ' km/h');
   return parts.filter(Boolean).join(' · ');
 }
-let pubKind = '';
-function renderPubKinds() { $('pub-kinds').innerHTML = KINDS.map(k => `<button type="button" role="radio" aria-checked="${k === pubKind}">${k}</button>`).join(''); $('pub-km-l').hidden = !DIST.includes(pubKind) }
-$('pub-kinds').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; pubKind = pubKind === b.textContent ? '' : b.textContent; $('pub-msg').textContent = ''; renderPubKinds() });
+const KIND_GROUP = k => /^(Kickboxing|Boks|BJJ|Zapasy|MMA)$/.test(k) ? 'Sporty walki' : /^(Bieganie|Rower|Pływanie|Spacer|Cardio)$/.test(k) ? 'Cardio' : 'Siłownia';
+const kindItems = () => ['Siłownia', 'Sporty walki', 'Cardio'].flatMap(g => KINDS.filter(k => KIND_GROUP(k) === g).map(k => ({ n: k, a: g })));
+const pubKindVal = () => clean($('pub-kind').value);
+function renderPubKinds() { $('pub-km-l').hidden = !DIST.includes(pubKindVal()) }
+listPicker($('pub-kind'), { items: kindItems, newWord: 'własnego rodzaju' });
+listPicker($('pl-kind'), { items: kindItems, newWord: 'własnego rodzaju' });
+$('pub-kind').addEventListener('input', () => { $('pub-msg').textContent = ''; renderPubKinds() });
 gymPicker($('pub-gym')); gymPicker($('pl-gym'));
 
 let photoBlob = null, videoFile = null;
@@ -400,7 +404,7 @@ function renderPub() {
   const sets = K.sets(), box = $('pub'), off = $('pub-off'), f = $('pub-f');
   box.hidden = !sets.length && !(configured && user && me);
   if (box.hidden) return;
-  $('pub-h').textContent = sets.length ? 'Pokaż ten trening ekipie' : 'Trening bez serii? (BJJ, boks, MMA…)';
+  $('pub-h').textContent = sets.length ? 'Pokaż ten trening ekipie' : 'Opublikuj trening';
   if (!configured) { off.textContent = 'Publikowanie zadziała, gdy ekipa zostanie podłączona (zakładka Gruszczyńscy).'; f.hidden = true; return }
   if (!user || !me) { off.textContent = 'Zaloguj się, żeby pokazać ten trening ekipie.'; f.hidden = true; return }
   off.textContent = ''; f.hidden = false;
@@ -413,7 +417,7 @@ $('pub-photo').addEventListener('change', async e => {
   const f = e.target.files[0], prev = $('pub-prev');
   photoBlob = null; prev.hidden = true;
   if (!f) return;
-  try { photoBlob = await shrink(f); prev.src = URL.createObjectURL(photoBlob); prev.hidden = false }
+  try { photoBlob = await shrink(f); prev.src = URL.createObjectURL(photoBlob); prev.hidden = false; $('lb-photo').classList.add('on') }
   catch { $('pub-msg').textContent = 'Nie udało się wczytać zdjęcia. Spróbuj innego.' }
 });
 
@@ -424,7 +428,7 @@ $('pub-video').addEventListener('change', async e => {
   if (f.size > 50 * 1024 * 1024) { msg.textContent = `Filmik ma ${Math.round(f.size / 1048576)} MB, a limit to 50 MB. Nagraj krótszy albo w niższej jakości (np. 1080p).`; e.target.value = ''; return }
   const len = await videoLen(f);
   if (isFinite(len) && len > 15.5) { msg.textContent = `Filmik ma ${Math.round(len)} s, a maksimum to 15 s. Przytnij go w Zdjęciach (Edytuj) i wybierz ponownie.`; e.target.value = ''; return }
-  videoFile = f; prev.src = URL.createObjectURL(f); prev.hidden = false;
+  videoFile = f; prev.src = URL.createObjectURL(f); prev.hidden = false; $('lb-video').classList.add('on');
   msg.textContent = isFinite(len) ? `Filmik: ${Math.round(len)} s, ${Math.max(1, Math.round(f.size / 1048576))} MB.` : '';
 });
 
@@ -432,8 +436,8 @@ $('pub-f').addEventListener('submit', async e => {
   e.preventDefault();
   const sets = K.sets(), day = K.day(), msg = $('pub-msg'), go = $('pub-go');
   if (!user) return;
-  const kind = pubKind || null, dur = Math.round(+$('pub-dur').value) || null;
-  const km = DIST.includes(pubKind) ? Math.round(parseFloat(String($('pub-km').value).replace(',', '.')) * 100) / 100 || null : null;
+  const kind = pubKindVal().slice(0, 30) || null, dur = Math.round(+$('pub-dur').value) || null;
+  const km = DIST.includes(kind) ? Math.round(parseFloat(String($('pub-km').value).replace(',', '.')) * 100) / 100 || null : null;
   if (km != null && !(km > 0 && km < 1000)) { msg.textContent = 'Dystans: wpisz liczbę kilometrów, np. 5,2.'; return }
   if (!sets.length && !kind) { msg.textContent = 'Wybierz rodzaj treningu albo zapisz serie powyżej.'; return }
   if (dur && (dur < 1 || dur > 600)) { msg.textContent = 'Czas treningu: od 1 do 600 minut.'; return }
@@ -478,7 +482,7 @@ $('pub-f').addEventListener('submit', async e => {
       if (oldVideo) await sb.storage.from('photos').remove([oldVideo]);
     }
     if (gym) LS.set('kis-gym', known || gym);
-    photoBlob = null; $('pub-photo').value = ''; $('pub-prev').hidden = true; videoFile = null; $('pub-video').value = ''; $('pub-vprev').hidden = true; $('pub-vprev').removeAttribute('src'); $('pub-note').value = ''; $('pub-dur').value = ''; $('pub-km').value = ''; pubKind = ''; if (gym) addKnownGyms([known || gym]);
+    photoBlob = null; $('pub-photo').value = ''; $('pub-prev').hidden = true; videoFile = null; $('pub-video').value = ''; $('pub-vprev').hidden = true; $('pub-vprev').removeAttribute('src'); $('pub-note').value = ''; $('pub-dur').value = ''; $('pub-km').value = ''; $('pub-kind').value = ''; $('lb-photo').classList.remove('on'); $('lb-video').classList.remove('on'); if (gym) addKnownGyms([known || gym]);
     msg.innerHTML = 'Opublikowano. Zobacz w zakładce <a href="#ekipa">Gruszczyńscy</a>.';
     if (isNew) sb.functions.invoke('notify', { body: { workout_id: id } }).catch(() => {});
     checkNewBadges().then(nw => { if (nw.length) { const p = document.createElement('p'); p.className = 'new-bd'; p.textContent = (nw.length > 1 ? 'Nowe odznaki: ' : 'Nowa odznaka: ') + nw.map(x => x.t).join(', ') + '! Zobacz w swoim profilu.'; msg.after(p); setTimeout(() => p.remove(), 12000) } });
@@ -502,13 +506,8 @@ const span = p => { const a = toMin(p.start_time); return [a, p.end_time ? toMin
 const osoby = n => n === 1 ? 'osoba' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? 'osoby' : 'osób';
 const sameGym = (a, b) => !!(a && b && norm(a) === norm(b));
 const RM = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
-let wkStart = monday(new Date()), selDay = K.key(new Date()), plans = [], plEdit = null, plKind = '', plUrls = new Map();
+let wkStart = monday(new Date()), selDay = K.key(new Date()), plans = [], plEdit = null, plUrls = new Map();
 
-function renderKinds() {
-  $('pl-kinds').innerHTML = KINDS.map(k => `<button type="button" role="radio" aria-checked="${k === plKind}">${k}</button>`).join('');
-}
-$('pl-kinds').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; plKind = b.textContent; $('pl-kind-x').value = ''; $('pl-msg').textContent = ''; renderKinds() });
-$('pl-kind-x').addEventListener('input', () => { if ($('pl-kind-x').value.trim() && plKind) { plKind = ''; renderKinds() } });
 
 function planGate() {
   const ok = configured && user && me;
@@ -634,12 +633,10 @@ function openPlanForm(p, day) {
   $('pl-day').value = p ? p.day : day || selDay;
   $('pl-slots').innerHTML = slotRow(p ? hm(p.start_time) : '17:00', p ? (p.end_time ? hm(p.end_time) : mHM(span(p)[1])) : '20:00');
   syncSlots();
-  plKind = p && KINDS.includes(p.kind) ? p.kind : '';
-  $('pl-kind-x').value = p && !KINDS.includes(p.kind) ? p.kind : '';
+  $('pl-kind').value = p ? p.kind : '';
   $('pl-gym').value = p ? p.gym || '' : LS.get('kis-gym') || '';
   $('pl-note').value = p ? p.note || '' : '';
   $('pl-msg').textContent = '';
-  renderKinds();
   $('pl-f').scrollIntoView({ block: 'start', behavior: RM() });
 }
 function closePlanForm() { $('pl-f').hidden = true; document.querySelectorAll('#pl-list .pl-add').forEach(b => b.hidden = false); plEdit = null }
@@ -649,7 +646,7 @@ $('pl-next').onclick = () => { wkStart = addDays(wkStart, 7); selDay = K.key(add
 $('pl-days').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; selDay = b.dataset.d; closePlanForm(); renderPlans() });
 $('pl-f').addEventListener('submit', async e => {
   e.preventDefault();
-  const kind = clean($('pl-kind-x').value) || plKind, msg = $('pl-msg');
+  const kind = clean($('pl-kind').value), msg = $('pl-msg');
   if (!kind) { msg.textContent = 'Wybierz, jaki trening.'; return }
   const slots = [...$('pl-slots').children].map(r => [r.querySelector('.s-from').value, r.querySelector('.s-to').value]);
   if (slots.some(([a, b]) => !a || !b)) { msg.textContent = 'Uzupełnij godziny „od” i „do”.'; return }
