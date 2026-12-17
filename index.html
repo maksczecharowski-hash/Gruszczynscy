@@ -174,6 +174,15 @@ summary{font-weight:600;cursor:pointer;min-height:30px}
 .post li b{font-weight:600}
 .post .vol{color:var(--mute);font-size:14px;margin-top:6px}
 .post .del{margin-top:8px;color:var(--acc2)}
+.gp-wrap{position:relative}
+.gp{position:absolute;left:0;right:0;top:100%;z-index:6;margin-top:4px;max-height:320px;overflow-y:auto;background:var(--bg);border:1.5px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgb(0 0 0/.18);-webkit-overflow-scrolling:touch}
+.gp[hidden]{display:none}
+.gp button{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:10px 12px;min-height:48px;color:var(--ink)}
+.gp button b{font-weight:600;font-size:16px}
+.gp button small{color:var(--mute);font-size:13px}
+.gp .gp-new{color:var(--acc2);font-weight:600}
+.gp-more{margin:0;padding:10px 12px;font-size:13px;color:var(--mute)}
+.post .kind{margin:6px 6px 0 0}
 body.locked{overflow:hidden}
 #gate{position:fixed;inset:0;z-index:20;overflow-y:auto;background:linear-gradient(var(--acc) 0 230px,var(--bg) 230px);padding:calc(28px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom))}
 #gate[hidden]{display:none}
@@ -246,10 +255,12 @@ body.locked{overflow:hidden}
   <div id="tsum"></div>
   <div id="sets"></div>
   <div id="pub" class="card" hidden>
-   <p class="pub-h">Pokaż ten trening ekipie</p>
+   <p class="pub-h" id="pub-h">Pokaż ten trening ekipie</p>
    <div id="pub-off" class="note"></div>
    <form id="pub-f" autocomplete="off" hidden>
-    <label class="grow">Siłownia<input id="pub-gym" list="gymlist" maxlength="80" placeholder="np. CityFit Mokotów"></label>
+    <div class="grow"><span class="lbl2">Rodzaj treningu</span><div id="pub-kinds" class="kinds" role="radiogroup" aria-label="Rodzaj treningu"></div></div>
+    <label>Czas (min)<input id="pub-dur" type="number" inputmode="numeric" min="1" max="600" placeholder="np. 90"></label>
+    <label class="grow">Siłownia / klub<input id="pub-gym" maxlength="80" placeholder="Stuknij i wybierz albo wpisz"></label>
     <label class="grow">Komentarz (opcjonalnie)<input id="pub-note" maxlength="500" placeholder="np. nowy rekord w przysiadzie"></label>
     <div class="grow pub-ph"><span class="lbl2">Zdjęcie (opcjonalnie)</span><label for="pub-photo" class="pick-b">Dodaj zdjęcie z treningu</label><input id="pub-photo" type="file" accept="image/*" hidden></div>
     <img id="pub-prev" alt="Podgląd zdjęcia" hidden>
@@ -279,7 +290,7 @@ body.locked{overflow:hidden}
     <label>Do<input id="pl-to" type="time" step="900" value="19:30"></label>
     <div class="grow"><span class="lbl2">Jaki trening</span><div id="pl-kinds" class="kinds" role="radiogroup" aria-label="Rodzaj treningu"></div>
      <input id="pl-kind-x" maxlength="30" placeholder="albo wpisz własny, np. Barki + brzuch" style="margin-top:8px"></div>
-    <label class="grow">Siłownia (opcjonalnie)<input id="pl-gym" list="gymlist" maxlength="80"></label>
+    <label class="grow">Siłownia / klub (opcjonalnie)<input id="pl-gym" maxlength="80" placeholder="Stuknij i wybierz albo wpisz"></label>
     <label class="grow">Notatka (opcjonalnie)<input id="pl-note" maxlength="200" placeholder="np. szukam kogoś do asekuracji"></label>
     <div class="btns"><button type="button" id="pl-cancel">Anuluj</button><button class="pri" id="pl-save">Zapisz w kalendarzu</button></div>
     <p id="pl-msg" class="note" role="status"></p>

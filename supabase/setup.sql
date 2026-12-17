@@ -121,3 +121,7 @@ create policy "swoje dolaczenia" on public.plan_joins for all to authenticated
 grant usage on schema public to authenticated;
 grant select, insert, update, delete on public.profiles, public.workouts, public.sets, public.plans, public.plan_joins to authenticated;
 revoke all on public.profiles, public.workouts, public.sets, public.plans, public.plan_joins from anon;
+
+-- Rodzaj i czas treningu (np. BJJ, 90 min) — trening może nie mieć serii
+alter table public.workouts add column if not exists kind text check (char_length(kind) <= 30);
+alter table public.workouts add column if not exists duration_min int check (duration_min between 1 and 600);

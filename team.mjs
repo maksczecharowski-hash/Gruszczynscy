@@ -1,6 +1,7 @@
 // Ekipa: konta (imię, nazwisko, zdjęcie), wspólne treningi (Supabase).
 // Kalorie zostają tylko w telefonie.
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { gymPicker, loadGyms, addKnownGyms } from './gyms.mjs';
 
 const $ = i => document.getElementById(i);
 const K = window.KIS;
@@ -181,7 +182,8 @@ async function afterAuth() {
   } catch { me = cached }
   if (!complete(me)) { renderProfileForm(true); return }
   profiles.set(me.id, me);
-  hideGate(); renderBar(); renderPub(); planGate(); loaded = false;
+  hideGate(); renderBar(); renderPub(); planGate(); loaded = false; loadGyms();
+  sb.from('workouts').select('gym').not('gym', 'is', null).limit(500).then(r => r.data && addKnownGyms(r.data.map(x => x.gym.trim())));
   if (view === 'ekipa') loadFeed();
   if (view === 'plan') loadPlans();
 }
@@ -206,7 +208,7 @@ async function loadFeed() {
   $('team-feed').innerHTML = '<p class="empty">Ładuję treningi ekipy…</p>';
   try {
     const gym = $('team-gym').value;
-    let q = sb.from('workouts').select('id,user_id,done_on,gym,note,photo_path,created_at,sets(exercise,weight,reps,position)').order('created_at', { ascending: false }).limit(40);
+    let q = sb.from('workouts').select('*,sets(exercise,weight,reps,position)').order('created_at', { ascending: false }).limit(40);
     if (gym) q = q.eq('gym', gym);
     const [w, p, g, top] = await Promise.all([
       q,
@@ -220,7 +222,7 @@ async function loadFeed() {
     const sel = $('team-gym'), cur = sel.value;
     sel.innerHTML = '<option value="">Wszystkie siłownie</option>' + gyms.map(x => `<option>${esc(x)}</option>`).join('');
     sel.value = gyms.includes(cur) ? cur : '';
-    $('gymlist').innerHTML = gyms.map(x => `<option value="${esc(x)}">`).join('');
+    addKnownGyms(gyms);
     const urls = await signed([...w.data.map(x => x.photo_path), ...p.data.map(x => x.avatar_path)]);
     renderTop(top.data, urls);
     renderFeed(w.data, urls);
@@ -256,11 +258,11 @@ function renderFeed(rows, urls) {
     const img = w.photo_path && urls.get(w.photo_path);
     return `<article class="post">
       <div class="post-h">${avatar(p, urls.get(p.avatar_path))}<div><b>${esc(name)}</b><small>${esc(when)}</small></div></div>
-      ${w.gym ? `<span class="gym">${esc(w.gym)}</span>` : ''}
+      ${w.kind ? `<span class="kind">${esc(w.kind)}${w.duration_min ? ' · ' + (+w.duration_min) + ' min' : ''}</span>` : w.duration_min ? `<span class="kind">${+w.duration_min} min</span>` : ''}${w.gym ? `<span class="gym">${esc(w.gym)}</span>` : ''}
       ${w.note ? `<p style="margin:8px 0 0">${esc(w.note)}</p>` : ''}
       ${img ? `<img class="ph" src="${esc(img)}" alt="Zdjęcie z treningu: ${esc(name)}" loading="lazy">` : ''}
       <ul>${ex.map(e => `<li><b>${esc(e.n)}:</b> ${e.l.map(s => (+s.weight ? f1(+s.weight) + ' kg' : 'bez obc.') + ' × ' + (+s.reps)).join(', ')}</li>`).join('')}</ul>
-      <div class="vol">${sets.length} ${serie(sets.length)} · ${fmt(vol)} kg objętości</div>
+      ${sets.length ? `<div class="vol">${sets.length} ${serie(sets.length)} · ${fmt(vol)} kg objętości</div>` : ''}
       ${w.user_id === user.id ? `<button class="del" type="button" data-del="${esc(w.id)}" data-photo="${esc(w.photo_path || '')}">Usuń post</button>` : ''}
     </article>`;
   }).join('');
@@ -280,16 +282,24 @@ $('team-ref').onclick = loadFeed;
 $('team-gym').onchange = loadFeed;
 
 // ---------- publikowanie treningu ----------
+const KINDS = ['Push', 'Pull', 'Legs', 'Upper', 'Lower', 'Full body', 'Klata', 'Plecy', 'Nogi', 'Barki', 'Ramiona', 'Cardio', 'Kickboxing', 'Boks', 'BJJ', 'Zapasy', 'MMA'];
+let pubKind = '';
+function renderPubKinds() { $('pub-kinds').innerHTML = KINDS.map(k => `<button type="button" role="radio" aria-checked="${k === pubKind}">${k}</button>`).join('') }
+$('pub-kinds').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; pubKind = pubKind === b.textContent ? '' : b.textContent; $('pub-msg').textContent = ''; renderPubKinds() });
+gymPicker($('pub-gym')); gymPicker($('pl-gym'));
+
 let photoBlob = null;
 function renderPub() {
   const sets = K.sets(), box = $('pub'), off = $('pub-off'), f = $('pub-f');
-  box.hidden = !sets.length;
-  if (!sets.length) return;
+  box.hidden = !sets.length && !(configured && user && me);
+  if (box.hidden) return;
+  $('pub-h').textContent = sets.length ? 'Pokaż ten trening ekipie' : 'Trening bez serii? (BJJ, boks, MMA…)';
   if (!configured) { off.textContent = 'Publikowanie zadziała, gdy ekipa zostanie podłączona (zakładka Gruszczyńscy).'; f.hidden = true; return }
   if (!user || !me) { off.textContent = 'Zaloguj się, żeby pokazać ten trening ekipie.'; f.hidden = true; return }
   off.textContent = ''; f.hidden = false;
   $('pub-go').textContent = pubMap()[K.day()] ? 'Zaktualizuj opublikowany trening' : 'Opublikuj trening';
   if (!$('pub-gym').value) $('pub-gym').value = LS.get('kis-gym') || '';
+  renderPubKinds();
 }
 
 $('pub-photo').addEventListener('change', async e => {
@@ -303,7 +313,10 @@ $('pub-photo').addEventListener('change', async e => {
 $('pub-f').addEventListener('submit', async e => {
   e.preventDefault();
   const sets = K.sets(), day = K.day(), msg = $('pub-msg'), go = $('pub-go');
-  if (!sets.length || !user) return;
+  if (!user) return;
+  const kind = pubKind || null, dur = Math.round(+$('pub-dur').value) || null;
+  if (!sets.length && !kind) { msg.textContent = 'Wybierz rodzaj treningu albo zapisz serie powyżej.'; return }
+  if (dur && (dur < 1 || dur > 600)) { msg.textContent = 'Czas treningu: od 1 do 600 minut.'; return }
   const gym = clean($('pub-gym').value) || null, note = $('pub-note').value.trim() || null;
   const known = gym && gyms.find(g => norm(g) === norm(gym));
   go.disabled = true; msg.textContent = 'Publikuję…';
@@ -313,7 +326,7 @@ $('pub-f').addEventListener('submit', async e => {
       const { data } = await sb.from('workouts').select('id,photo_path').eq('id', id).maybeSingle();
       if (!data) id = null; else oldPhoto = data.photo_path;
     }
-    const row = { done_on: day, gym: known || gym, note };
+    const row = { done_on: day, gym: known || gym, note, kind, duration_min: dur };
     if (id) {
       const r = await sb.from('workouts').update(row).eq('id', id); if (r.error) throw r.error;
       const d = await sb.from('sets').delete().eq('workout_id', id); if (d.error) throw d.error;
@@ -322,7 +335,7 @@ $('pub-f').addEventListener('submit', async e => {
       id = r.data.id;
     }
     setPub(day, id);
-    const ins = await sb.from('sets').insert(sets.map((s, i) => ({ workout_id: id, exercise: s.ex.slice(0, 60), weight: +s.w || 0, reps: Math.max(1, Math.round(+s.r || 1)), position: i })));
+    const ins = !sets.length ? {} : await sb.from('sets').insert(sets.map((s, i) => ({ workout_id: id, exercise: s.ex.slice(0, 60), weight: +s.w || 0, reps: Math.max(1, Math.round(+s.r || 1)), position: i })));
     if (ins.error) throw ins.error;
     if (photoBlob) {
       msg.textContent = 'Wysyłam zdjęcie…';
@@ -333,7 +346,7 @@ $('pub-f').addEventListener('submit', async e => {
       if (oldPhoto) await sb.storage.from('photos').remove([oldPhoto]);
     }
     if (gym) LS.set('kis-gym', known || gym);
-    photoBlob = null; $('pub-photo').value = ''; $('pub-prev').hidden = true; $('pub-note').value = '';
+    photoBlob = null; $('pub-photo').value = ''; $('pub-prev').hidden = true; $('pub-note').value = ''; $('pub-dur').value = ''; pubKind = ''; if (gym) addKnownGyms([known || gym]);
     msg.innerHTML = 'Opublikowano. Zobacz w zakładce <a href="#ekipa">Gruszczyńscy</a>.';
     renderPub(); loaded = false;
   } catch (err) { msg.textContent = errText(err) }
@@ -344,7 +357,7 @@ addEventListener('kis-render', renderPub);
 addEventListener('kis-view', e => { view = e.detail; if (view === 'ekipa' && user && me && !loaded) loadFeed(); if (view === 'plan') loadPlans() });
 
 // ---------- kalendarz treningów ----------
-const KINDS = ['Push', 'Pull', 'Legs', 'Upper', 'Lower', 'Full body', 'Klata', 'Plecy', 'Nogi', 'Barki', 'Ramiona', 'Cardio'];
+
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x };
 const monday = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x };
 const hm = t => t ? String(t).slice(0, 5) : '';
@@ -408,6 +421,7 @@ async function loadPlans() {
     if (pr.error) throw pr.error;
     profiles = new Map(pr.data.map(x => [x.id, x]));
     plans = pl.data;
+    addKnownGyms(plans.map(p => p.gym).filter(Boolean));
     const need = pr.data.map(x => x.avatar_path).filter(x => x && !plUrls.has(x));
     if (need.length) (await signed(need)).forEach((v, k) => plUrls.set(k, v));
     renderPlans();
