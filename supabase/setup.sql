@@ -1,0 +1,74 @@
+-- Kalorie i serie: wspólne treningi ekipy.
+-- Wklej całość w Supabase → SQL Editor → New query i kliknij Run.
+-- Można uruchomić ponownie: nic się nie zdubluje.
+
+-- Profile (imię widoczne dla ekipy)
+create table if not exists public.profiles (
+  id uuid primary key references auth.users on delete cascade,
+  name text not null check (char_length(name) between 1 and 40),
+  created_at timestamptz not null default now()
+);
+
+-- Opublikowane treningi
+create table if not exists public.workouts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  done_on date not null default current_date,
+  gym text check (char_length(gym) <= 80),
+  note text check (char_length(note) <= 500),
+  photo_path text,
+  created_at timestamptz not null default now()
+);
+create index if not exists workouts_created_idx on public.workouts (created_at desc);
+
+-- Serie w treningu
+create table if not exists public.sets (
+  id uuid primary key default gen_random_uuid(),
+  workout_id uuid not null references public.workouts on delete cascade,
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  exercise text not null check (char_length(exercise) between 1 and 60),
+  weight numeric not null default 0 check (weight >= 0 and weight < 1000),
+  reps int not null check (reps between 1 and 500),
+  position int not null default 0
+);
+create index if not exists sets_workout_idx on public.sets (workout_id);
+
+-- Zasady dostępu: zalogowani widzą wszystko, zmieniać mogą tylko swoje
+alter table public.profiles enable row level security;
+alter table public.workouts enable row level security;
+alter table public.sets enable row level security;
+
+drop policy if exists "czytaj profile" on public.profiles;
+create policy "czytaj profile" on public.profiles for select to authenticated using (true);
+drop policy if exists "swoj profil" on public.profiles;
+create policy "swoj profil" on public.profiles for all to authenticated
+  using (id = auth.uid()) with check (id = auth.uid());
+
+drop policy if exists "czytaj treningi" on public.workouts;
+create policy "czytaj treningi" on public.workouts for select to authenticated using (true);
+drop policy if exists "swoje treningi" on public.workouts;
+create policy "swoje treningi" on public.workouts for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+drop policy if exists "czytaj serie" on public.sets;
+create policy "czytaj serie" on public.sets for select to authenticated using (true);
+drop policy if exists "swoje serie" on public.sets;
+create policy "swoje serie" on public.sets for all to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid() and exists (
+    select 1 from public.workouts w where w.id = workout_id and w.user_id = auth.uid()));
+
+-- Zdjęcia: prywatny folder, widoczny tylko dla zalogowanych
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('photos', 'photos', false, 5242880, array['image/jpeg','image/png','image/webp'])
+on conflict (id) do nothing;
+
+drop policy if exists "czytaj zdjecia" on storage.objects;
+create policy "czytaj zdjecia" on storage.objects for select to authenticated
+  using (bucket_id = 'photos');
+drop policy if exists "wgraj swoje zdjecie" on storage.objects;
+create policy "wgraj swoje zdjecie" on storage.objects for insert to authenticated
+  with check (bucket_id = 'photos' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "usun swoje zdjecie" on storage.objects;
+create policy "usun swoje zdjecie" on storage.objects for delete to authenticated
+  using (bucket_id = 'photos' and (storage.foldername(name))[1] = auth.uid()::text);
