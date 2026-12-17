@@ -105,6 +105,8 @@ button.post-h:disabled{cursor:default}
 .tm{margin-bottom:14px}
 .tm-go{width:100%;min-height:56px;display:flex;align-items:center;justify-content:center;gap:10px;border:0;border-radius:12px;background:var(--acc);color:#fff;font-weight:700;font-size:18px}
 .tm-last{margin:10px 0 0}
+.tm-go small.tm-ls{margin-left:auto;font-weight:500;font-size:13px;opacity:.85}
+.d-tm .tm-go{padding:0 16px}
 .tm-run{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0 10px}
 .tm-l{font-size:14px;color:var(--mute)}
 .tm-c{font:700 60px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;color:var(--acc2)}
@@ -114,6 +116,57 @@ button.post-h:disabled{cursor:default}
 .tm-pill{min-height:36px;padding:0 12px;border:0;border-radius:999px;background:var(--acc);color:#fff;font:700 18px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
 .tm-pill[hidden]{display:none}
 #pub-km-l[hidden]{display:none}
+/* --- układ „Pulpit Dziś” --- */
+.hdr{position:sticky;top:0;z-index:8;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 0 8px;border-bottom:1px solid var(--line)}
+.hdr .top{display:flex;align-items:center;gap:10px;flex-wrap:nowrap}
+.hello{display:flex;flex-direction:column;min-width:0}
+.hello span{font-size:13px;color:var(--mute)}
+.hello .brand{font:700 26px/1.05 "Barlow Condensed",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body::before{background:var(--bg)!important}
+body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+.daybar{padding-top:10px}
+.daybar[hidden]{display:none}
+.daybar .dnav button{background:var(--card);color:var(--ink)}
+main.wrap{padding-top:12px}
+.bnav{position:fixed;left:0;right:0;bottom:0;z-index:9;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:#17181b;border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+.bnav a{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:50px;justify-content:center;font-size:11px;font-weight:600;color:var(--mute);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bnav a svg{width:25px;height:25px}
+.bnav a.on{color:var(--acc)}
+.d-kc{width:100%;display:flex;align-items:center;gap:16px;border:0;color:var(--ink);text-align:left;padding:16px;cursor:pointer}
+.ring{position:relative;width:112px;height:112px;flex:none;display:block}
+.ring-t{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring-t b{font:700 30px/1 "Barlow Condensed",sans-serif}
+.ring-t small{font-size:12px;color:var(--mute)}
+.d-mac{flex:1;display:flex;flex-direction:column;gap:10px}
+.d-mac .mac{display:grid;grid-template-columns:auto 1fr;gap:3px 8px;align-items:baseline}
+.d-mac .mac span{font-size:13px;color:var(--mute)}
+.d-mac .mac b{font-size:15px;text-align:right;font-family:Barlow,sans-serif;font-weight:600}
+.d-mac .mac i{grid-column:1/-1}
+.mac i{background:#2a2b30!important}
+.d-tm{margin-top:12px}
+.qa{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.qa button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;min-height:76px;border:0;border-radius:14px;background:var(--card);color:var(--ink);font-size:12px;font-weight:600;line-height:1.2}
+.qa svg{width:26px;height:26px;color:var(--acc)}
+#qa-msg{margin-top:8px}
+.dt{margin-top:18px}
+.dt-it{display:flex;align-items:center;gap:10px;width:100%;border:0;background:var(--card);border-radius:14px;padding:10px 12px;margin-top:8px;color:var(--ink);text-align:left}
+.dt-it .ava{width:40px;height:40px}
+.dt-b{flex:1;min-width:0;display:flex;flex-direction:column}
+.dt-b b{font-weight:600}
+.dt-b small{color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dt-r{display:flex;gap:8px;font-size:14px;font-weight:600;flex:none}
+.dt-r .h{color:#ff4d6d}.dt-r .l{color:#4da3ff}
+.dt-r span{display:inline-flex;align-items:center;gap:3px}
+.sumc{padding:14px 16px}
+.sumc .big{font-size:56px}
+.sumc .kc{margin-top:0}
+.sumc .bar{background:#2a2b30}
+.sumc .goals-btn{background:#2a2b30}
+.madd{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.madd button{min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;font-size:15px}
+.madd button:last-child{background:var(--acc);border-color:var(--acc);color:#fff}
+#mf-wrap{margin-top:12px}
+#mf-wrap[hidden]{display:none}
 .ai-row{flex:1 1 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .ai-row[hidden]{display:none}
 .ai-row button{min-height:48px;border-radius:12px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);font-weight:600;font-size:15px;padding:4px 8px;line-height:1.2}
@@ -356,17 +409,39 @@ body.locked{overflow:hidden}
 </style>
 </head>
 <body>
-<header class="band">
- <div class="wrap">
-  <div class="top">
-   <span class="brand">Gruszczyńscy</span>
+<header class="hdr">
+ <div class="wrap top">
+  <div class="hello"><span id="hdr-date"></span><b id="hello" class="brand">Gruszczyńscy</b></div>
    <div class="hdr-r">
     <button id="tm-pill" class="tm-pill" type="button" hidden aria-label="Trwa trening, przejdź do stopera"></button>
     <button id="set-btn" class="set-btn" type="button" aria-label="Ustawienia: cele i kopia zapasowa"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-1.7-1L15 3.5h-4L10.6 6a7.5 7.5 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 1.7-1l2.4 1 2-3.4zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z" fill="currentColor"/></svg></button>
     <button id="me-btn" class="me-btn" type="button" aria-label="Mój profil" hidden></button>
    </div>
+ </div>
+</header>
+<div id="daybar" class="wrap daybar">
    <div class="dnav"><button id="prev" aria-label="Poprzedni dzień">‹</button><button id="today" class="dlabel" title="Wróć do dziś">Dziś</button><button id="next" aria-label="Następny dzień">›</button></div>
+</div>
+
+<main class="wrap">
+ <div id="install" class="card" hidden><p id="install-t"></p><button id="install-go" class="pri" hidden>Zainstaluj</button><button id="install-x">Później</button></div>
+<section id="v-dzis" hidden>
+  <button type="button" class="card d-kc" id="d-kc" aria-label="Kalorie dzisiaj, przejdź do posiłków">
+   <span class="ring"><svg viewBox="0 0 100 100" width="112" height="112" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="none" stroke="#2a2b30" stroke-width="10"/><circle id="d-ring" cx="50" cy="50" r="44" fill="none" stroke="var(--acc)" stroke-width="10" stroke-linecap="round" stroke-dasharray="0 277" transform="rotate(-90 50 50)"/></svg><span class="ring-t"><b id="d-kcal">0</b><small id="d-goal"></small></span></span>
+   <span class="d-mac" id="d-mac"></span>
+  </button>
+  <div class="card tm d-tm" data-tm="dzis"></div>
+  <div class="qa">
+   <button type="button" data-qa="scan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 8v8M10 8v8M13 8v8M17 8v8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Skanuj kod</button>
+   <button type="button" data-qa="ai"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>Zdjęcie AI</button>
+   <button type="button" data-qa="meal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>Posiłek</button>
+   <button type="button" data-qa="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Plan</button>
   </div>
+  <p id="qa-msg" class="note"></p>
+  <div id="d-team"></div>
+ </section>
+ <section id="v-posilki" hidden>
+  <div class="card sumc">
   <div class="kc">
    <div><span id="eaten" class="big">0</span> <span class="unit">kcal</span></div>
    <div id="left" class="leftt"></div>
@@ -374,12 +449,9 @@ body.locked{overflow:hidden}
   <div class="bar" id="bar"><i id="fill"></i></div>
   <div class="macros" id="macros"></div>
   <button id="goals-btn" type="button" class="goals-btn">Ustaw swoje cele</button>
-  <nav class="tabs"><a href="#posilki" id="t-posilki">Posiłki</a><a href="#trening" id="t-trening">Trening</a><a href="#ekipa" id="t-ekipa">Gruszczyńscy</a><a href="#plan" id="t-plan">Plan</a></nav>
- </div>
-</header>
-<main class="wrap">
- <div id="install" class="card" hidden><p id="install-t"></p><button id="install-go" class="pri" hidden>Zainstaluj</button><button id="install-x">Później</button></div>
- <section id="v-posilki">
+  </div>
+  <div class="madd"><button type="button" data-madd="scan">Skanuj kod</button><button type="button" data-madd="ai">Zdjęcie AI</button><button type="button" data-madd="man">+ Ręcznie</button></div>
+  <div id="mf-wrap" hidden>
   <form id="mf" class="card" autocomplete="off">
    <button type="button" id="scan-btn" class="scan-btn"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 8v8M10 8v8M13 8v8M16.5 8v8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Skanuj kod kreskowy produktu</button>
    <div id="ai-row" class="ai-row" hidden><button type="button" id="ai-photo-btn">Zdjęcie posiłku (AI)</button><button type="button" id="ai-text-btn">Policz z opisu (AI)</button><input id="ai-photo" type="file" accept="image/*" hidden></div>
@@ -396,12 +468,13 @@ body.locked{overflow:hidden}
     <button type="submit" id="m-save" class="pri">Dodaj posiłek</button>
    </div>
   </form>
+  </div>
   <div id="recent" class="chips"></div>
   <div id="meals"></div>
  </section>
 
  <section id="v-trening" hidden>
-  <div id="tm" class="card tm"></div>
+  <div class="card tm" data-tm="trening"></div>
   <form id="sf" class="card" autocomplete="off">
    <label class="grow">Ćwiczenie<input id="s-ex" required placeholder="Stuknij i wybierz albo wpisz"></label>
    <label>Ciężar kg<input id="s-w" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></label>
@@ -464,6 +537,7 @@ body.locked{overflow:hidden}
 
  <p id="status" class="note" style="margin-top:14px"></p>
 </main>
+<nav class="bnav" aria-label="Główne zakładki"><a href="#dzis" id="t-dzis"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9H3z"/></svg>Dziś</a><a href="#posilki" id="t-posilki"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11h18M6 11V8a6 6 0 0 1 12 0v3M5 11l1 9h12l1-9"/></svg>Posiłki</a><a href="#trening" id="t-trening"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg>Trening</a><a href="#ekipa" id="t-ekipa"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M14 15c3 0 7 1 7 5"/></svg>Gruszczyńscy</a><a href="#plan" id="t-plan"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Plan</a></nav>
 <div id="gate" hidden role="dialog" aria-modal="true" aria-label="Logowanie"></div>
 <div id="scan" hidden role="dialog" aria-modal="true" aria-label="Skaner kodów"><div class="scan-in">
  <div class="vid"><video id="scan-v" playsinline muted autoplay></video><i></i></div>
@@ -549,6 +623,7 @@ function render(){
  $('left').textContent=left>=0?`zostało ${fmt(left)} z ${fmt(goal)}`:`${fmt(-left)} ponad cel ${fmt(goal)}`;
  $('fill').style.width=Math.min(100,tot.k/goal*100)+'%';
  $('bar').classList.toggle('over',left<0);
+ {const today=new Date(),C=2*Math.PI*44,pc=Math.min(1,tot.k/goal);$('hdr-date').textContent=today.toLocaleDateString('pl-PL',{weekday:'long',day:'numeric',month:'long'}).replace(/^./,c=>c.toUpperCase());$('d-ring').setAttribute('stroke-dasharray',(pc*C).toFixed(1)+' '+C.toFixed(1));$('d-ring').setAttribute('stroke',tot.k>goal?'#fff':'var(--acc)');$('d-kcal').textContent=fmt(tot.k);$('d-goal').textContent='z '+fmt(goal)+' kcal'}
  $('macros').innerHTML=[['Białko',tot.p,num(S.cfg.prot)],['Węgle',tot.c,num(S.cfg.carb)],['Tłuszcz',tot.f,num(S.cfg.fat)]].map(([n,v,g])=>`<div class="mac"><span>${n}</span><b>${fmt(v)}${g?' / '+fmt(g):''} g</b>${g?`<i class="${v>g*1.05?'ov':''}"><u style="width:${Math.min(100,v/g*100)}%"></u></i>`:''}</div>`).join('');
 
  $('meals').innerHTML=TYPES.map(ty=>{
@@ -626,7 +701,7 @@ $('m-cancel').onclick=()=>{resetMeal();render()};
 $('meals').addEventListener('click',e=>{
  const it=e.target.closest('.item');if(!it)return;const m=S.meals.get(it.dataset.id);if(!m)return;
  if(e.target.closest('[data-del]')){if(editing===m.id)resetMeal();del('meals',m.id);return}
- if(e.target.closest('[data-edit]')){
+ if(e.target.closest('[data-edit]')){$('mf-wrap').hidden=false;
   editing=m.id;$('m-name').value=m.name;$('m-kcal').value=num(m.kcal);$('m-p').value=num(m.p)||'';$('m-c').value=num(m.c)||'';$('m-f').value=num(m.f)||'';$('m-type').value=TYPES.includes(m.type)?m.type:'Przekąska';
   $('m-save').textContent='Zapisz zmiany';$('m-cancel').hidden=false;render();$('mf').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});
  }
@@ -655,8 +730,15 @@ $('prev').onclick=()=>{day=shift(day,-1);render()};
 $('next').onclick=()=>{day=shift(day,1);render()};
 $('today').onclick=()=>{day=key(new Date());render()};
 
-function route(){const v={'#trening':'trening','#ekipa':'ekipa','#plan':'plan'}[location.hash]||'posilki';['posilki','trening','ekipa','plan'].forEach(x=>{$('v-'+x).hidden=x!==v;$('t-'+x).classList.toggle('on',x===v)});$('wk').hidden=v!=='posilki';dispatchEvent(new CustomEvent('kis-view',{detail:v}))}
+function route(){const v={'#posilki':'posilki','#trening':'trening','#ekipa':'ekipa','#plan':'plan'}[location.hash]||'dzis';['dzis','posilki','trening','ekipa','plan'].forEach(x=>{$('v-'+x).hidden=x!==v;$('t-'+x).classList.toggle('on',x===v);if(x===v)$('t-'+x).setAttribute('aria-current','page');else $('t-'+x).removeAttribute('aria-current')});$('wk').hidden=v!=='posilki';$('daybar').hidden=!(v==='posilki'||v==='trening');if(v==='dzis'&&day!==key(new Date())){day=key(new Date());render()}if(route.last&&route.last!==v)scrollTo(0,0);route.last=v;dispatchEvent(new CustomEvent('kis-view',{detail:v}))}
 window.KIS={key,exportData:()=>({meals:[...S.meals.values()],sets:[...S.sets.values()],cfg:{...S.cfg},del:{...S.del}}),importData:d=>{S.meals=new Map((d.meals||[]).map(m=>[m.id,m]));S.sets=new Map((d.sets||[]).map(x=>[x.id,x]));S.cfg=Object.assign({goal:2500,prot:140,carb:0,fat:0},d.cfg||{});S.del=d.del||{};cache(true);fillCfg();render()},allSets:()=>[...S.sets.values()],goto:d=>{day=d;render();scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})},day:()=>day,sets:()=>[...S.sets.values()].filter(s=>s.date===day).sort((a,b)=>a.t-b.t),esc,f1,fmt,parse};
+new MutationObserver(()=>{$('d-mac').innerHTML=$('macros').innerHTML}).observe($('macros'),{childList:true,subtree:true});$('d-mac').innerHTML=$('macros').innerHTML;
+// formularz posiłku chowany pod przyciskami
+function openMeal(a){$('mf-wrap').hidden=false;if(a==='scan')$('scan-btn').click();else if(a==='ai'){if($('ai-row').hidden){$('sc-msg').textContent='Zdjęcia AI działają po zalogowaniu.';return}$('ai-photo-btn').click()}else{$('mf-wrap').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});setTimeout(()=>$('m-name').focus({preventScroll:true}),250)}}
+const closeMeal=()=>{$('mf-wrap').hidden=true};
+document.querySelector('.madd').addEventListener('click',e=>{const b=e.target.closest('[data-madd]');if(!b)return;const a=b.dataset.madd;if(a==='man'&&!$('mf-wrap').hidden){closeMeal();return}openMeal(a==='man'?'meal':a)});
+$('v-dzis').addEventListener('click',e=>{if(e.target.closest('#d-kc')){location.hash='#posilki';return}const b=e.target.closest('[data-qa]');if(!b)return;$('qa-msg').textContent='';const a=b.dataset.qa;if(a==='plan'){location.hash='#plan';return}history.replaceState(null,'','#posilki');route();openMeal(a)});
+$('mf').addEventListener('submit',()=>setTimeout(closeMeal,0));$('m-cancel').addEventListener('click',closeMeal);
 addEventListener('hashchange',route);route();
 fillCfg();render();
 

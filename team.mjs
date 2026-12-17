@@ -15,7 +15,7 @@ const setPub = (day, id) => { const m = pubMap(); if (id) m[day] = id; else dele
 
 const configured = !!(SUPABASE_URL && SUPABASE_KEY);
 let sb = null, user = null, me = null, myAvatar = '', profiles = new Map(), mode = 'login', loaded = false, gyms = [];
-let view = location.hash === '#ekipa' ? 'ekipa' : 'posilki';
+let view = { '#ekipa': 'ekipa', '#plan': 'plan', '#posilki': 'posilki', '#trening': 'trening' }[location.hash] || 'dzis';
 
 function errText(e) {
   const m = String(e && (e.message || e.error_description || e) || '');
@@ -192,7 +192,7 @@ async function afterAuth() {
   } catch { me = cached }
   if (!complete(me)) { renderProfileForm(true); return }
   profiles.set(me.id, me);
-  hideGate(); renderBar(); renderMeBtn(); aiVisible(); checkNewBadges(); syncNow(); renderPushBanner(); renderPub(); planGate(); loaded = false; loadGyms(); loadMyWorkouts();
+  hideGate(); renderBar(); renderMeBtn(); aiVisible(); checkNewBadges(); syncNow(); renderPushBanner(); setHello(); if (view === 'dzis') loadTodayTeam(true); renderPub(); planGate(); loaded = false; loadGyms(); loadMyWorkouts();
   sb.from('workouts').select('gym').not('gym', 'is', null).limit(500).then(r => r.data && addKnownGyms(r.data.filter(x => x.gym).map(x => x.gym.trim())));
   if (view === 'ekipa') loadFeed();
   if (view === 'plan') loadPlans();
@@ -480,13 +480,13 @@ $('pub-f').addEventListener('submit', async e => {
     msg.innerHTML = 'Opublikowano. Zobacz w zakładce <a href="#ekipa">Gruszczyńscy</a>.';
     if (isNew) sb.functions.invoke('notify', { body: { workout_id: id } }).catch(() => {});
     checkNewBadges().then(nw => { if (nw.length) { const p = document.createElement('p'); p.className = 'new-bd'; p.textContent = (nw.length > 1 ? 'Nowe odznaki: ' : 'Nowa odznaka: ') + nw.map(x => x.t).join(', ') + '! Zobacz w swoim profilu.'; msg.after(p); setTimeout(() => p.remove(), 12000) } });
-    renderPub(); loaded = false; loadMyWorkouts();
+    renderPub(); loaded = false; dtAt = 0; loadMyWorkouts();
   } catch (err) { msg.textContent = errText(err) }
   go.disabled = false;
 });
 
 addEventListener('kis-render', () => { renderPub(); renderHist() });
-addEventListener('kis-view', e => { view = e.detail; if (view === 'ekipa' && user && me && !loaded) loadFeed(); if (view === 'plan') loadPlans() });
+addEventListener('kis-view', e => { view = e.detail; if (view === 'dzis') loadTodayTeam(); if (view === 'ekipa' && user && me && !loaded) loadFeed(); if (view === 'plan') loadPlans() });
 
 // ---------- plan: przedziały czasu i z kim się pokrywasz ----------
 
@@ -996,6 +996,38 @@ async function onPushClick(b, msgEl) {
 $('push-on').onclick = () => onPushClick($('push-on'), $('push-msg'));
 $('push-x').onclick = () => { LS.set('kis-push-x', '1'); $('push-ban').hidden = true };
 
+// ---------- „Ekipa ostatnio” na ekranie startowym ----------
+let dtAt = 0;
+const LIKE_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M7 10v11H3V10h4zm2 11h8.5a2 2 0 0 0 2-1.6l1.4-7A2 2 0 0 0 18.9 10H14l.8-4.2A1.6 1.6 0 0 0 12 4.4L9 9.5V21z" fill="currentColor"/></svg>';
+const HEART_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8 3.2 4 7 4c2.1 0 3.6 1.2 5 3 1.4-1.8 2.9-3 5-3 3.8 0 6.1 4 4.6 7.7C19.5 16.4 12 21 12 21z" fill="currentColor"/></svg>';
+function setHello() { $('hello').textContent = me && me.first_name ? 'Cześć, ' + me.first_name : 'Gruszczyńscy' }
+async function loadTodayTeam(force) {
+  const box = $('d-team');
+  if (!(configured && user && me && sb)) { box.innerHTML = ''; return }
+  if (!force && Date.now() - dtAt < 60000) return;
+  dtAt = Date.now();
+  try {
+    const w = await sb.from('workouts').select('*,sets(exercise,weight,reps,position)').order('created_at', { ascending: false }).limit(4);
+    if (w.error) throw w.error;
+    if (!profiles.size || w.data.some(x => !profiles.has(x.user_id))) { const p = await sb.from('profiles').select('*'); if (!p.error) profiles = new Map(p.data.map(x => [x.id, x])) }
+    const ids = w.data.map(x => x.id);
+    const rx = ids.length ? await sb.from('reactions').select('workout_id,kind').in('workout_id', ids) : { data: [] };
+    const cnt = new Map();
+    (rx.data || []).forEach(r => { const o = cnt.get(r.workout_id) || { like: 0, heart: 0 }; o[r.kind] = (o[r.kind] || 0) + 1; cnt.set(r.workout_id, o) });
+    const urls = await signed(w.data.map(x => who(x.user_id).avatar_path));
+    const sum = x => {
+      const top = (x.sets || []).slice().sort((a, b) => b.weight - a.weight)[0];
+      const what = top ? `${top.exercise} ${+top.weight ? f1(+top.weight) + ' kg × ' : '× '}${+top.reps}` : x.kind ? kindLabel(x) : 'Trening';
+      return [K.parse(x.done_on).toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric' }), what, x.gym].filter(Boolean).join(' · ');
+    };
+    box.innerHTML = '<h3 class="dt">Ekipa ostatnio</h3>' + (w.data.length ? w.data.map(x => {
+      const p = who(x.user_id), c = cnt.get(x.id) || { like: 0, heart: 0 };
+      return `<button type="button" class="dt-it" data-dt="1">${avatar(p, urls.get(p.avatar_path))}<span class="dt-b"><b>${esc(x.user_id === user.id ? 'Ty' : fullName(p))}</b><small>${esc(sum(x))}</small></span><span class="dt-r">${c.heart ? `<span class="h">${HEART_SVG} ${c.heart}</span>` : ''}${c.like ? `<span class="l">${LIKE_SVG} ${c.like}</span>` : ''}</span></button>`;
+    }).join('') : '<p class="empty" style="padding:8px 0">Nikt jeszcze nic nie opublikował.</p>');
+  } catch { box.innerHTML = '' }
+}
+$('d-team').addEventListener('click', e => { if (e.target.closest('[data-dt]')) location.hash = '#ekipa' });
+
 // ---------- start ----------
 let busy = false; // trwa zakładanie konta: profil zapisuje formularz, nie zdarzenie logowania
 async function start() {
@@ -1012,7 +1044,7 @@ async function start() {
     if (!user && !was && ev !== 'INITIAL_SESSION') return; // np. nieudane logowanie: formularz zostaje z komunikatem
     setTimeout(() => {
       if (user) afterAuth();
-      else { mode = 'login'; me = null; myAvatar = ''; myW = null; renderHist(); closeSheet(); renderMeBtn(); aiVisible(); syncErr = ''; showSyncState(); LS.set('kis-me', null); renderBar(); renderPub(); $('team-feed').innerHTML = ''; $('team-top').innerHTML = ''; plans = []; $('pl-list').innerHTML = ''; planGate(); renderLogin() }
+      else { mode = 'login'; me = null; myAvatar = ''; myW = null; renderHist(); closeSheet(); renderMeBtn(); aiVisible(); setHello(); $('d-team').innerHTML = ''; syncErr = ''; showSyncState(); LS.set('kis-me', null); renderBar(); renderPub(); $('team-feed').innerHTML = ''; $('team-top').innerHTML = ''; plans = []; $('pl-list').innerHTML = ''; planGate(); renderLogin() }
     }, 0);
   });
 }
