@@ -143,3 +143,41 @@ create policy "tylko swoje dane" on public.private_data for all to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 grant select, insert, update, delete on public.private_data to authenticated;
 revoke all on public.private_data from anon;
+
+-- Filmiki z treningu (do 15 s, do 50 MB) w tym samym folderze co zdjęcia
+alter table public.workouts add column if not exists video_path text;
+update storage.buckets set file_size_limit = 52428800,
+  allowed_mime_types = array['image/jpeg','image/png','image/webp','video/mp4','video/quicktime','video/webm']
+  where id = 'photos';
+
+-- Reakcje: lubię to i serce
+create table if not exists public.reactions (
+  workout_id uuid not null references public.workouts on delete cascade,
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  kind text not null check (kind in ('like', 'heart')),
+  created_at timestamptz not null default now(),
+  primary key (workout_id, user_id, kind)
+);
+-- Komentarze
+create table if not exists public.comments (
+  id uuid primary key default gen_random_uuid(),
+  workout_id uuid not null references public.workouts on delete cascade,
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  body text not null check (char_length(body) between 1 and 500),
+  created_at timestamptz not null default now()
+);
+create index if not exists comments_workout_idx on public.comments (workout_id, created_at);
+alter table public.reactions enable row level security;
+alter table public.comments enable row level security;
+drop policy if exists "czytaj reakcje" on public.reactions;
+create policy "czytaj reakcje" on public.reactions for select to authenticated using (true);
+drop policy if exists "swoje reakcje" on public.reactions;
+create policy "swoje reakcje" on public.reactions for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+drop policy if exists "czytaj komentarze" on public.comments;
+create policy "czytaj komentarze" on public.comments for select to authenticated using (true);
+drop policy if exists "swoje komentarze" on public.comments;
+create policy "swoje komentarze" on public.comments for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+grant select, insert, update, delete on public.reactions, public.comments to authenticated;
+revoke all on public.reactions, public.comments from anon;

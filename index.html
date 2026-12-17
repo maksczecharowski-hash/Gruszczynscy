@@ -78,6 +78,22 @@ button.post-h:disabled{cursor:default}
 .new-bd{margin:6px 0 0;flex:1 1 100%;font-weight:600;color:#1a1a1a;background:linear-gradient(90deg,#ffd166,#ff8a6b);border-radius:10px;padding:10px 12px}
 .sync-st{margin:12px 0 0;font-weight:600;font-size:15px}
 .sync-st:empty{display:none}
+#pub-vprev{max-width:100%;max-height:260px;border-radius:10px;background:#000}
+#pub-vprev[hidden]{display:none}
+.post .vid{background:#000;max-height:480px;object-fit:contain}
+.rx-bar{display:flex;gap:8px;margin-top:12px}
+.rx-b{display:inline-flex;align-items:center;gap:6px;min-height:40px;min-width:56px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);color:var(--mute);font-weight:600;font-size:15px}
+.rx-b.like.on{color:#4da3ff;border-color:#4da3ff}
+.rx-b.heart.on{color:#ff4d6d;border-color:#ff4d6d}
+.rx-b.cm.on{color:var(--ink);border-color:var(--ink)}
+.rx-b span:empty{display:none}
+.rx-who{margin:6px 0 0;font-size:13px;color:var(--mute)}
+.cmt{margin-top:6px;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+.cmt b{font-weight:600}
+.cm-del,.cm-more{border:0;background:none;color:var(--mute);font-size:13px;padding:4px 2px;text-decoration:underline}
+.cm-more{display:block;margin-top:6px}
+.cm-f{display:flex;gap:8px;margin-top:8px}
+.cm-f button{min-height:46px;border-radius:10px;border:0;padding:0 14px;font-weight:600;background:var(--acc);color:#fff;flex:none}
 .ai-row{flex:1 1 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .ai-row[hidden]{display:none}
 .ai-row button{min-height:48px;border-radius:12px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);font-weight:600;font-size:15px;padding:4px 8px;line-height:1.2}
@@ -378,6 +394,8 @@ body.locked{overflow:hidden}
     <label class="grow">Komentarz (opcjonalnie)<input id="pub-note" maxlength="500" placeholder="np. nowy rekord w przysiadzie"></label>
     <div class="grow pub-ph"><span class="lbl2">Zdjęcie (opcjonalnie)</span><label for="pub-photo" class="pick-b">Dodaj zdjęcie z treningu</label><input id="pub-photo" type="file" accept="image/*" hidden></div>
     <img id="pub-prev" alt="Podgląd zdjęcia" hidden>
+    <div class="grow pub-ph"><span class="lbl2">Filmik (opcjonalnie, maks. 15 s)</span><label for="pub-video" class="pick-b">Dodaj filmik z treningu</label><input id="pub-video" type="file" accept="video/*" hidden></div>
+    <video id="pub-vprev" muted playsinline controls hidden></video>
     <div class="btns"><button type="submit" class="pri" id="pub-go">Opublikuj trening</button></div>
     <p id="pub-msg" class="note" role="status"></p>
    </form>

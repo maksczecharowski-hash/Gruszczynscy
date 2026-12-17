@@ -235,9 +235,10 @@ async function loadFeed() {
     sel.innerHTML = '<option value="">Wszystkie siłownie</option>' + gyms.map(x => `<option>${esc(x)}</option>`).join('');
     sel.value = gyms.includes(cur) ? cur : '';
     addKnownGyms(gyms);
-    const urls = await signed([...w.data.map(x => x.photo_path), ...p.data.map(x => x.avatar_path)]);
+    const urls = await signed([...w.data.map(x => x.photo_path), ...w.data.map(x => x.video_path), ...p.data.map(x => x.avatar_path)]);
     renderTop(top.data, urls);
     renderFeed(w.data, urls);
+    fillRx(w.data.map(x => x.id));
     loaded = true;
   } catch (e) { $('team-feed').innerHTML = `<p class="empty">${esc(errText(e))}</p>` }
 }
@@ -270,15 +271,17 @@ function postHTML(w, urls) {
     const vol = sets.reduce((a, s) => a + (+s.weight) * (+s.reps), 0);
     const p = who(w.user_id), name = fullName(p);
     const when = K.parse(w.done_on).toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'short' });
-    const img = w.photo_path && urls.get(w.photo_path);
+    const img = w.photo_path && urls.get(w.photo_path), vid = w.video_path && urls.get(w.video_path);
     return `<article class="post">
       <button type="button" class="post-h" data-prof="${esc(w.user_id)}">${avatar(p, urls.get(p.avatar_path))}<div><b>${esc(name)}</b><small>${esc(when)}</small></div></button>
       ${w.kind ? `<span class="kind">${esc(w.kind)}${w.duration_min ? ' · ' + (+w.duration_min) + ' min' : ''}</span>` : w.duration_min ? `<span class="kind">${+w.duration_min} min</span>` : ''}${w.gym ? `<span class="gym">${esc(w.gym)}</span>` : ''}
       ${w.note ? `<p style="margin:8px 0 0">${esc(w.note)}</p>` : ''}
       ${img ? `<img class="ph" src="${esc(img)}" alt="Zdjęcie z treningu: ${esc(name)}" loading="lazy">` : ''}
+      ${vid ? `<video class="ph vid" src="${esc(vid)}#t=0.1" controls playsinline preload="metadata" aria-label="Filmik z treningu: ${esc(name)}"></video>` : ''}
       <ul>${ex.map(e => `<li><b>${esc(e.n)}:</b> ${e.l.map(s => (+s.weight ? f1(+s.weight) + ' kg' : 'bez obc.') + ' × ' + (+s.reps)).join(', ')}</li>`).join('')}</ul>
       ${sets.length ? `<div class="vol">${sets.length} ${serie(sets.length)} · ${fmt(vol)} kg objętości</div>` : ''}
-      ${w.user_id === user.id ? `<button class="del" type="button" data-del="${esc(w.id)}" data-photo="${esc(w.photo_path || '')}">Usuń post</button>` : ''}
+      <div class="rx" data-rx="${esc(w.id)}"></div>
+      ${w.user_id === user.id ? `<button class="del" type="button" data-del="${esc(w.id)}" data-photo="${esc(w.photo_path || '')}" data-video="${esc(w.video_path || '')}">Usuń post</button>` : ''}
     </article>`;
   }
 }
@@ -289,12 +292,88 @@ $('team-feed').addEventListener('click', async e => {
   b.disabled = true;
   const { error } = await sb.from('workouts').delete().eq('id', b.dataset.del);
   if (error) { b.textContent = errText(error); return }
-  if (b.dataset.photo) await sb.storage.from('photos').remove([b.dataset.photo]);
+  const files = [b.dataset.photo, b.dataset.video].filter(Boolean); if (files.length) await sb.storage.from('photos').remove(files);
   const m = pubMap(); for (const d in m) if (m[d] === b.dataset.del) setPub(d, null);
   renderPub(); loadFeed(); loadMyWorkouts();
 });
 $('team-ref').onclick = loadFeed;
 $('team-gym').onchange = loadFeed;
+
+// ---------- reakcje (lubię to, serce) i komentarze ----------
+const RX = new Map(), CM = new Map(), cmOpen = new Set(), cmAll = new Set();
+const ICON = {
+  like: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 10v11H3V10h4zm2 11h8.5a2 2 0 0 0 2-1.6l1.4-7A2 2 0 0 0 18.9 10H14l.8-4.2A1.6 1.6 0 0 0 12 4.4L9 9.5V21z" fill="currentColor"/></svg>',
+  heart: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8 3.2 4 7 4c2.1 0 3.6 1.2 5 3 1.4-1.8 2.9-3 5-3 3.8 0 6.1 4 4.6 7.7C19.5 16.4 12 21 12 21z" fill="currentColor"/></svg>',
+  cm: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H9l-5 4v-4H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>'
+};
+async function fillRx(ids) {
+  ids = [...new Set(ids)].filter(Boolean);
+  if (!ids.length || !sb || !user) return;
+  try {
+    const [r, c] = await Promise.all([
+      sb.from('reactions').select('workout_id,user_id,kind').in('workout_id', ids),
+      sb.from('comments').select('id,workout_id,user_id,body,created_at').in('workout_id', ids).order('created_at')
+    ]);
+    if (r.error) throw r.error;
+    if (c.error) throw c.error;
+    ids.forEach(id => { RX.set(id, { like: new Set(), heart: new Set() }); CM.set(id, []) });
+    r.data.forEach(x => { const o = RX.get(x.workout_id); if (o && o[x.kind]) o[x.kind].add(x.user_id) });
+    c.data.forEach(x => { const l = CM.get(x.workout_id); if (l) l.push(x) });
+  } catch { ids.forEach(id => { if (!RX.has(id)) { RX.set(id, { like: new Set(), heart: new Set() }); CM.set(id, []) } }) }
+  ids.forEach(drawRx);
+}
+function drawRx(id) {
+  const els = document.querySelectorAll(`[data-rx="${CSS.escape(id)}"]`);
+  if (!els.length) return;
+  const r = RX.get(id) || { like: new Set(), heart: new Set() }, cms = CM.get(id) || [];
+  const names = s => [...s].map(u => u === user.id ? 'Ty' : (who(u).first_name || '?'));
+  const btn = (k, label) => { const on = r[k].has(user.id), n = r[k].size; return `<button type="button" class="rx-b ${k}${on ? ' on' : ''}" data-rk="${k}" data-w="${esc(id)}" aria-pressed="${on}" aria-label="${label}${n ? ': ' + n : ''}">${ICON[k]}<span>${n || ''}</span></button>` };
+  const shown = cmAll.has(id) ? cms : cms.slice(-2);
+  const whoTxt = [r.like.size ? 'Lubi: ' + names(r.like).join(', ') : '', r.heart.size ? 'Serce: ' + names(r.heart).join(', ') : ''].filter(Boolean).map(esc).join(' · ');
+  const html = `<div class="rx-bar">${btn('like', 'Lubię to')}${btn('heart', 'Serce')}<button type="button" class="rx-b cm${cmOpen.has(id) ? ' on' : ''}" data-cmo="${esc(id)}" aria-label="Komentarze${cms.length ? ': ' + cms.length : ''}">${ICON.cm}<span>${cms.length || ''}</span></button></div>
+    ${whoTxt ? `<p class="rx-who">${whoTxt}</p>` : ''}
+    ${cms.length > shown.length ? `<button type="button" class="cm-more" data-cmall="${esc(id)}">Pokaż wszystkie komentarze (${cms.length})</button>` : ''}
+    ${shown.map(c => `<div class="cmt"><b>${esc(c.user_id === user.id ? 'Ty' : fullName(who(c.user_id)))}</b> ${esc(c.body)}${c.user_id === user.id ? ` <button type="button" class="cm-del" data-cmdel="${esc(c.id)}" data-w="${esc(id)}">Usuń</button>` : ''}</div>`).join('')}
+    ${cmOpen.has(id) ? `<form class="cm-f" data-w="${esc(id)}"><input maxlength="500" placeholder="Napisz komentarz…" aria-label="Komentarz" required><button>Wyślij</button></form>` : ''}`;
+  els.forEach(el => { el.innerHTML = html });
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-rk],[data-cmo],[data-cmall],[data-cmdel]');
+  if (!b || !user || !sb) return;
+  const id = b.dataset.w || b.dataset.cmo || b.dataset.cmall;
+  if (b.dataset.cmo) {
+    if (cmOpen.has(id)) cmOpen.delete(id); else cmOpen.add(id);
+    drawRx(id);
+    const inp = document.querySelector(`.cm-f[data-w="${CSS.escape(id)}"] input`); if (inp) inp.focus();
+    return;
+  }
+  if (b.dataset.cmall) { cmAll.add(id); drawRx(id); return }
+  if (b.dataset.cmdel) {
+    const l = CM.get(id) || [], i = l.findIndex(c => c.id === b.dataset.cmdel); if (i < 0) return;
+    const [c] = l.splice(i, 1); drawRx(id);
+    const r = await sb.from('comments').delete().eq('id', c.id);
+    if (r.error) { l.splice(i, 0, c); drawRx(id) }
+    return;
+  }
+  const k = b.dataset.rk, r = RX.get(id); if (!r || b.dataset.busy) return;
+  const on = r[k].has(user.id);
+  if (on) r[k].delete(user.id); else r[k].add(user.id);
+  drawRx(id);
+  const q = on ? await sb.from('reactions').delete().eq('workout_id', id).eq('user_id', user.id).eq('kind', k)
+    : await sb.from('reactions').insert({ workout_id: id, kind: k });
+  if (q.error && !/duplicate/i.test(q.error.message || '')) { if (on) r[k].add(user.id); else r[k].delete(user.id); drawRx(id) }
+});
+document.addEventListener('submit', async e => {
+  const f = e.target.closest('.cm-f'); if (!f) return;
+  e.preventDefault();
+  const id = f.dataset.w, inp = f.querySelector('input'), body = inp.value.trim(); if (!body) return;
+  inp.disabled = true;
+  const r = await sb.from('comments').insert({ workout_id: id, body: body.slice(0, 500) }).select('id,workout_id,user_id,body,created_at').single();
+  if (r.error) { inp.disabled = false; inp.value = body; inp.placeholder = errText(r.error); return }
+  if (!CM.has(id)) CM.set(id, []);
+  CM.get(id).push(r.data); cmAll.add(id); drawRx(id);
+  const ni = document.querySelector(`.cm-f[data-w="${CSS.escape(id)}"] input`); if (ni) ni.focus();
+});
 
 // ---------- publikowanie treningu ----------
 const KINDS = ['Push', 'Pull', 'Legs', 'Upper', 'Lower', 'Full body', 'Klata', 'Plecy', 'Nogi', 'Barki', 'Ramiona', 'Cardio', 'Kickboxing', 'Boks', 'BJJ', 'Zapasy', 'MMA'];
@@ -303,7 +382,8 @@ function renderPubKinds() { $('pub-kinds').innerHTML = KINDS.map(k => `<button t
 $('pub-kinds').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; pubKind = pubKind === b.textContent ? '' : b.textContent; $('pub-msg').textContent = ''; renderPubKinds() });
 gymPicker($('pub-gym')); gymPicker($('pl-gym'));
 
-let photoBlob = null;
+let photoBlob = null, videoFile = null;
+const videoLen = file => new Promise(ok => { const v = document.createElement('video'); v.preload = 'metadata'; v.muted = true; v.onloadedmetadata = () => { ok(v.duration); URL.revokeObjectURL(v.src) }; v.onerror = () => ok(NaN); v.src = URL.createObjectURL(file); setTimeout(() => ok(NaN), 8000) });
 function renderPub() {
   const sets = K.sets(), box = $('pub'), off = $('pub-off'), f = $('pub-f');
   box.hidden = !sets.length && !(configured && user && me);
@@ -325,6 +405,17 @@ $('pub-photo').addEventListener('change', async e => {
   catch { $('pub-msg').textContent = 'Nie udało się wczytać zdjęcia. Spróbuj innego.' }
 });
 
+$('pub-video').addEventListener('change', async e => {
+  const f = e.target.files[0], prev = $('pub-vprev'), msg = $('pub-msg');
+  videoFile = null; prev.hidden = true; prev.removeAttribute('src');
+  if (!f) return;
+  if (f.size > 50 * 1024 * 1024) { msg.textContent = `Filmik ma ${Math.round(f.size / 1048576)} MB, a limit to 50 MB. Nagraj krótszy albo w niższej jakości (np. 1080p).`; e.target.value = ''; return }
+  const len = await videoLen(f);
+  if (isFinite(len) && len > 15.5) { msg.textContent = `Filmik ma ${Math.round(len)} s, a maksimum to 15 s. Przytnij go w Zdjęciach (Edytuj) i wybierz ponownie.`; e.target.value = ''; return }
+  videoFile = f; prev.src = URL.createObjectURL(f); prev.hidden = false;
+  msg.textContent = isFinite(len) ? `Filmik: ${Math.round(len)} s, ${Math.max(1, Math.round(f.size / 1048576))} MB.` : '';
+});
+
 $('pub-f').addEventListener('submit', async e => {
   e.preventDefault();
   const sets = K.sets(), day = K.day(), msg = $('pub-msg'), go = $('pub-go');
@@ -336,10 +427,10 @@ $('pub-f').addEventListener('submit', async e => {
   const known = gym && gyms.find(g => norm(g) === norm(gym));
   go.disabled = true; msg.textContent = 'Publikuję…';
   try {
-    let id = pubMap()[day], oldPhoto = null;
+    let id = pubMap()[day], oldPhoto = null, oldVideo = null;
     if (id) {
-      const { data } = await sb.from('workouts').select('id,photo_path').eq('id', id).maybeSingle();
-      if (!data) id = null; else oldPhoto = data.photo_path;
+      const { data } = await sb.from('workouts').select('*').eq('id', id).maybeSingle();
+      if (!data) id = null; else { oldPhoto = data.photo_path; oldVideo = data.video_path }
     }
     const row = { done_on: day, gym: known || gym, note, kind, duration_min: dur };
     if (id) {
@@ -360,8 +451,19 @@ $('pub-f').addEventListener('submit', async e => {
       const u = await sb.from('workouts').update({ photo_path: path }).eq('id', id); if (u.error) throw u.error;
       if (oldPhoto) await sb.storage.from('photos').remove([oldPhoto]);
     }
+    if (videoFile) {
+      msg.textContent = 'Wysyłam filmik… (może chwilę potrwać)';
+      const ext = (videoFile.name.match(/\.(mp4|mov|webm|m4v)$/i) || [, 'mp4'])[1].toLowerCase();
+      const path = `${user.id}/${id}-v${Date.now()}.${ext}`;
+      const ct = videoFile.type || (ext === 'mov' ? 'video/quicktime' : 'video/mp4');
+      const up = await sb.storage.from('photos').upload(path, videoFile, { contentType: ct });
+      if (up.error) throw /mime|type|size|large/i.test(up.error.message || '') ? new Error('Serwer nie przyjął filmiku (' + up.error.message + '). Sprawdź, czy wklejony jest SQL dla filmików.') : up.error;
+      const u = await sb.from('workouts').update({ video_path: path }).eq('id', id);
+      if (u.error) throw /video_path/.test(u.error.message || '') ? new Error('Baza nie ma jeszcze pola na filmiki. Wklej SQL z czatu.') : u.error;
+      if (oldVideo) await sb.storage.from('photos').remove([oldVideo]);
+    }
     if (gym) LS.set('kis-gym', known || gym);
-    photoBlob = null; $('pub-photo').value = ''; $('pub-prev').hidden = true; $('pub-note').value = ''; $('pub-dur').value = ''; pubKind = ''; if (gym) addKnownGyms([known || gym]);
+    photoBlob = null; $('pub-photo').value = ''; $('pub-prev').hidden = true; videoFile = null; $('pub-video').value = ''; $('pub-vprev').hidden = true; $('pub-vprev').removeAttribute('src'); $('pub-note').value = ''; $('pub-dur').value = ''; pubKind = ''; if (gym) addKnownGyms([known || gym]);
     msg.innerHTML = 'Opublikowano. Zobacz w zakładce <a href="#ekipa">Gruszczyńscy</a>.';
     checkNewBadges().then(nw => { if (nw.length) { const p = document.createElement('p'); p.className = 'new-bd'; p.textContent = (nw.length > 1 ? 'Nowe odznaki: ' : 'Nowa odznaka: ') + nw.map(x => x.t).join(', ') + '! Zobacz w swoim profilu.'; msg.after(p); setTimeout(() => p.remove(), 12000) } });
     renderPub(); loaded = false; loadMyWorkouts();
@@ -679,7 +781,7 @@ async function openProfile(uid) {
     if (pr.error) throw pr.error;
     p = pr.data || p || who(uid);
     if (pr.data) { profiles.set(uid, pr.data); if (mine) { me = { ...me, ...pr.data }; LS.set('kis-me', JSON.stringify(me)) } }
-    const work = ws.data || [], total = ws.count != null ? ws.count : work.length, urls = await signed([p.avatar_path, ...work.map(w => w.photo_path)]);
+    const work = ws.data || [], total = ws.count != null ? ws.count : work.length, urls = await signed([p.avatar_path, ...work.map(w => w.photo_path), ...work.map(w => w.video_path)]);
     const best = new Map();
     (st.data || []).forEach(r => { const k = norm(r.exercise), b = best.get(k); if (!b || +r.weight > +b.weight) best.set(k, r) });
     const recs = [...best.values()].sort((a, b) => b.weight - a.weight).slice(0, 6);
@@ -700,8 +802,9 @@ async function openProfile(uid) {
       more.disabled = true; more.textContent = 'Ładuję…';
       const r = await sb.from('workouts').select('*,sets(exercise,weight,reps,position)').eq('user_id', uid).order('done_on', { ascending: false }).order('created_at', { ascending: false }).range(shown, shown + PF_PAGE - 1);
       if (r.error) { more.textContent = errText(r.error); more.disabled = false; return }
-      const u2 = await signed(r.data.map(w => w.photo_path));
+      const u2 = await signed([...r.data.map(w => w.photo_path), ...r.data.map(w => w.video_path)]);
       $('pf-list').insertAdjacentHTML('beforeend', r.data.map(w => postHTML(w, u2)).join(''));
+      fillRx(r.data.map(w => w.id));
       $('pf-list').querySelectorAll('.post-h').forEach(b => { b.removeAttribute('data-prof'); b.disabled = true });
       $('pf-list').querySelectorAll('.del').forEach(b => b.remove());
       shown += r.data.length;
@@ -713,6 +816,7 @@ async function openProfile(uid) {
     }
     body.querySelectorAll('.post-h').forEach(b => { b.removeAttribute('data-prof'); b.disabled = true });
     body.querySelectorAll('.del').forEach(b => b.remove());
+    fillRx(work.map(w => w.id));
   } catch (err) { body.innerHTML = `<p class="empty">${esc(errText(err))}</p>` }
 }
 
