@@ -99,6 +99,9 @@ label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute
 label.grow{flex:1 1 100%}
 input,select{font-size:16px;min-height:46px;padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%}
 input:focus,select:focus{border-color:var(--acc)}
+input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:left}
+input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{text-align:left;margin:0}
+body::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top);background:var(--acc);z-index:12;pointer-events:none}
 .btns{display:flex;gap:8px;flex-wrap:wrap;flex:1 1 100%}
 .btns button,.again{min-height:46px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);padding:0 16px;font-weight:600}
 .btns .pri{background:var(--acc);border-color:var(--acc);color:#fff;flex:1}
