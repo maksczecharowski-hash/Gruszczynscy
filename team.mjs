@@ -456,7 +456,7 @@ function renderPlans() {
   const day = selDay, list = plans.filter(p => p.day === day), mine = list.filter(p => p.user_id === user.id), ov = overlapsFor(day);
   const title = capF(K.parse(day).toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' }));
   let match;
-  if (!mine.length) match = `<div class="mt card"><p class="mt-h">Z kim możesz iść?</p><p class="note" style="margin:4px 0 10px">Dodaj, kiedy możesz trenować tego dnia, a pokażę, z kim pokrywa się Twój czas.</p><button type="button" class="pl-add" data-addday="${day}">+ Dodaj swój przedział</button></div>`;
+  if (!mine.length) match = `<div class="mt card"><p class="mt-h">Z kim możesz iść?</p><p class="note" style="margin:4px 0 0">Dodaj, kiedy możesz trenować tego dnia, a pokażę, z kim pokrywa się Twój czas.</p></div>`;
   else if (!ov.length) match = `<div class="mt card"><p class="mt-h">Z kim możesz iść?</p><p class="note" style="margin:4px 0 0">Na razie nikt nie ma czasu w Twoich godzinach. Daj znać ekipie albo dodaj inny przedział.</p></div>`;
   else {
     const byP = new Map();
@@ -470,6 +470,7 @@ function renderPlans() {
     }).join('')}</div>`;
   }
   $('pl-list').innerHTML = `<div class="pl-dh"><h3>${esc(title)}<span>${list.length ? new Set(list.map(p => p.user_id)).size + ' ' + osoby(new Set(list.map(p => p.user_id)).size) : ''}</span></h3></div>
+    <button type="button" class="pl-add" data-addday="${day}"${$('pl-f').hidden ? '' : ' hidden'}>+ Dodaj, kiedy możesz trenować</button>
     ${match}
     ${list.length ? `<p class="lbl2" style="margin:18px 0 6px">Oś czasu · pomarańczowe = wspólny czas z Tobą</p>${timeline(list)}` : '<p class="empty">Nikt jeszcze nie wpisał czasu na ten dzień.</p>'}
     ${list.length ? '<div class="pl-day">' + list.slice().sort((a, b) => span(a)[0] - span(b)[0]).map(p => planItem(p, ov)).join('') + '</div>' : ''}`;
@@ -509,7 +510,7 @@ $('pl-addslot').onclick = () => {
 $('pl-slots').addEventListener('click', e => { const b = e.target.closest('.s-rm'); if (b) { b.parentElement.remove(); syncSlots() } });
 function openPlanForm(p, day) {
   plEdit = p ? p.id : null;
-  $('pl-f').hidden = false; $('pl-add').hidden = true;
+  $('pl-f').hidden = false; document.querySelectorAll('#pl-list .pl-add').forEach(b => b.hidden = true);
   $('pl-ft').textContent = p ? 'Zmień swój przedział' : 'Kiedy możesz trenować?';
   $('pl-day').value = p ? p.day : day || selDay;
   $('pl-slots').innerHTML = slotRow(p ? hm(p.start_time) : '17:00', p ? (p.end_time ? hm(p.end_time) : mHM(span(p)[1])) : '20:00');
@@ -522,8 +523,7 @@ function openPlanForm(p, day) {
   renderKinds();
   $('pl-f').scrollIntoView({ block: 'start', behavior: RM() });
 }
-function closePlanForm() { $('pl-f').hidden = true; $('pl-add').hidden = false; plEdit = null }
-$('pl-add').onclick = () => openPlanForm(null);
+function closePlanForm() { $('pl-f').hidden = true; document.querySelectorAll('#pl-list .pl-add').forEach(b => b.hidden = false); plEdit = null }
 $('pl-cancel').onclick = closePlanForm;
 $('pl-prev').onclick = () => { wkStart = addDays(wkStart, -7); selDay = K.key(addDays(K.parse(selDay), -7)); plans = []; loadPlans() };
 $('pl-next').onclick = () => { wkStart = addDays(wkStart, 7); selDay = K.key(addDays(K.parse(selDay), 7)); plans = []; loadPlans() };
