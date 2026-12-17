@@ -167,6 +167,25 @@ main.wrap{padding-top:12px}
 .madd button:last-child{background:var(--acc);border-color:var(--acc);color:#fff}
 #mf-wrap{margin-top:12px}
 #mf-wrap[hidden]{display:none}
+.adv-open{width:100%;min-height:46px;margin:10px 0 4px;border-radius:10px;border:0;background:var(--acc);color:#fff;font-weight:700}
+#adv{position:fixed;inset:0;z-index:22;overflow-y:auto;background:var(--bg);padding:calc(20px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
+#adv[hidden]{display:none}
+div.grow{flex:1 1 100%}
+.adv-in{max-width:480px;margin:0 auto}
+.adv-seg{margin-top:4px}
+.adv-act{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.adv-act button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+.adv-act button b{font-weight:600}
+.adv-act button small{color:var(--mute);font-size:13px}
+.adv-act button.on{border-color:var(--acc);background:rgb(255 90 54/.12)}
+.adv-res{flex:1 1 100%;background:var(--card);border-radius:14px;padding:14px}
+.adv-k{display:flex;align-items:baseline;gap:8px}
+.adv-k b{font:700 44px/1 "Barlow Condensed",sans-serif;color:var(--acc2)}
+.adv-k span{color:var(--mute)}
+.adv-m{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.adv-m div{background:var(--bg);border-radius:10px;padding:8px 10px}
+.adv-m b{display:block;font:700 22px/1.1 "Barlow Condensed",sans-serif}
+.adv-m span{font-size:13px;color:var(--mute)}
 .ai-row{flex:1 1 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .ai-row[hidden]{display:none}
 .ai-row button{min-height:48px;border-radius:12px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);font-weight:600;font-size:15px;padding:4px 8px;line-height:1.2}
@@ -549,6 +568,7 @@ body.locked{overflow:hidden}
 <div id="set-sheet" class="side" hidden role="dialog" aria-modal="true" aria-label="Ustawienia"><div class="sh-in"><button id="set-x" type="button" class="sh-x" aria-label="Zamknij">✕</button><h2 class="set-h">Ustawienia</h2>
  <section class="card set-sec" id="goals">
   <h3>Twoje cele dzienne</h3>
+  <button type="button" id="adv-open" class="adv-open">Policz cele z doradcą</button>
   <p class="note" style="margin-top:8px">Wpisz, ile chcesz dziennie zjeść. Cele są zapisane w tym telefonie, więc każdy ustawia swoje. Puste pole makro = bez celu.</p>
   <div class="cfg">
    <label>Kalorie kcal<input id="cfg-goal" type="number" inputmode="numeric" min="500" max="10000" step="10"></label>
@@ -731,7 +751,7 @@ $('next').onclick=()=>{day=shift(day,1);render()};
 $('today').onclick=()=>{day=key(new Date());render()};
 
 function route(){const v={'#posilki':'posilki','#trening':'trening','#ekipa':'ekipa','#plan':'plan'}[location.hash]||'dzis';['dzis','posilki','trening','ekipa','plan'].forEach(x=>{$('v-'+x).hidden=x!==v;$('t-'+x).classList.toggle('on',x===v);if(x===v)$('t-'+x).setAttribute('aria-current','page');else $('t-'+x).removeAttribute('aria-current')});$('wk').hidden=v!=='posilki';$('daybar').hidden=!(v==='posilki'||v==='trening');if(v==='dzis'&&day!==key(new Date())){day=key(new Date());render()}if(route.last&&route.last!==v)scrollTo(0,0);route.last=v;dispatchEvent(new CustomEvent('kis-view',{detail:v}))}
-window.KIS={key,exportData:()=>({meals:[...S.meals.values()],sets:[...S.sets.values()],cfg:{...S.cfg},del:{...S.del}}),importData:d=>{S.meals=new Map((d.meals||[]).map(m=>[m.id,m]));S.sets=new Map((d.sets||[]).map(x=>[x.id,x]));S.cfg=Object.assign({goal:2500,prot:140,carb:0,fat:0},d.cfg||{});S.del=d.del||{};cache(true);fillCfg();render()},allSets:()=>[...S.sets.values()],goto:d=>{day=d;render();scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})},day:()=>day,sets:()=>[...S.sets.values()].filter(s=>s.date===day).sort((a,b)=>a.t-b.t),esc,f1,fmt,parse};
+window.KIS={key,setGoals:g=>{Object.assign(S.cfg,g);saveCfg();fillCfg()},exportData:()=>({meals:[...S.meals.values()],sets:[...S.sets.values()],cfg:{...S.cfg},del:{...S.del}}),importData:d=>{S.meals=new Map((d.meals||[]).map(m=>[m.id,m]));S.sets=new Map((d.sets||[]).map(x=>[x.id,x]));S.cfg=Object.assign({goal:2500,prot:140,carb:0,fat:0},d.cfg||{});S.del=d.del||{};cache(true);fillCfg();render()},allSets:()=>[...S.sets.values()],goto:d=>{day=d;render();scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})},day:()=>day,sets:()=>[...S.sets.values()].filter(s=>s.date===day).sort((a,b)=>a.t-b.t),esc,f1,fmt,parse};
 new MutationObserver(()=>{$('d-mac').innerHTML=$('macros').innerHTML}).observe($('macros'),{childList:true,subtree:true});$('d-mac').innerHTML=$('macros').innerHTML;
 // formularz posiłku chowany pod przyciskami
 function openMeal(a){$('mf-wrap').hidden=false;if(a==='scan')$('scan-btn').click();else if(a==='ai'){if($('ai-row').hidden){$('sc-msg').textContent='Zdjęcia AI działają po zalogowaniu.';return}$('ai-photo-btn').click()}else{$('mf-wrap').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});setTimeout(()=>$('m-name').focus({preventScroll:true}),250)}}

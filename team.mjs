@@ -2,6 +2,7 @@
 // Kalorie zostają tylko w telefonie.
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { gymPicker, loadGyms, addKnownGyms } from './gyms.mjs';
+import { openAdvisor } from './advisor.mjs';
 
 const $ = i => document.getElementById(i);
 const K = window.KIS;
@@ -192,7 +193,8 @@ async function afterAuth() {
   } catch { me = cached }
   if (!complete(me)) { renderProfileForm(true); return }
   profiles.set(me.id, me);
-  hideGate(); renderBar(); renderMeBtn(); aiVisible(); checkNewBadges(); syncNow(); renderPushBanner(); setHello(); if (view === 'dzis') loadTodayTeam(true); renderPub(); planGate(); loaded = false; loadGyms(); loadMyWorkouts();
+  hideGate(); renderBar(); renderMeBtn(); aiVisible(); checkNewBadges(); syncNow(); renderPushBanner(); setHello();
+  if (!LS.get('kis-adv-' + user.id)) { LS.set('kis-adv-' + user.id, '1'); openAdvisor({ first: true }) } if (view === 'dzis') loadTodayTeam(true); renderPub(); planGate(); loaded = false; loadGyms(); loadMyWorkouts();
   sb.from('workouts').select('gym').not('gym', 'is', null).limit(500).then(r => r.data && addKnownGyms(r.data.filter(x => x.gym).map(x => x.gym.trim())));
   if (view === 'ekipa') loadFeed();
   if (view === 'plan') loadPlans();
@@ -1028,6 +1030,7 @@ async function loadTodayTeam(force) {
 }
 $('d-team').addEventListener('click', e => { if (e.target.closest('[data-dt]')) location.hash = '#ekipa' });
 
+$('adv-open').onclick = () => openAdvisor({});
 // ---------- start ----------
 let busy = false; // trwa zakładanie konta: profil zapisuje formularz, nie zdarzenie logowania
 async function start() {
