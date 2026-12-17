@@ -3,7 +3,9 @@
 
 const FIXED = [
   { n: 'Skra', a: 'Warszawa' },
-  { n: 'Copacabana', a: 'Warszawa' }
+  { n: 'Copacabana', a: 'Warszawa' },
+  { n: 'Zdrofit Europlex', a: 'Centrum Europlex, Mokotów' },
+  { n: 'Zdrofit Zawady', a: 'Wilanów, Zawady' }
 ];
 const KEY = 'kis-gyms-osm', MAX_AGE = 30 * 864e5;
 const Q = `[out:json][timeout:30];
