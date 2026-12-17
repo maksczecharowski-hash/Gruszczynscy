@@ -375,7 +375,7 @@ body.locked{overflow:hidden}
 
  <section id="v-trening" hidden>
   <form id="sf" class="card" autocomplete="off">
-   <label class="grow">Ćwiczenie<input id="s-ex" list="exlist" required placeholder="np. Przysiad, Wyciskanie leżąc"></label>
+   <label class="grow">Ćwiczenie<input id="s-ex" required placeholder="Stuknij i wybierz albo wpisz"></label>
    <label>Ciężar kg<input id="s-w" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></label>
    <label>Powtórzenia<input id="s-r" type="number" inputmode="numeric" min="1" step="1" required></label>
    <div class="btns"><button type="submit" class="pri">Dodaj serię</button></div>
@@ -675,5 +675,6 @@ if('serviceWorker' in navigator){
 </script>
 <script type="module" src="team.mjs"></script>
 <script type="module" src="scanner.mjs"></script>
+<script type="module" src="exercises.mjs"></script>
 </body>
 </html>

@@ -1,0 +1,41 @@
+// Wybór ćwiczenia: rozwijana lista z wyszukiwaniem (Twoje ćwiczenia + gotowa lista).
+import { listPicker } from './gyms.mjs';
+
+const K = window.KIS;
+const fold = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l');
+
+const CATALOG = {
+  'Klatka': ['Wyciskanie leżąc', 'Wyciskanie na ławce skośnej', 'Wyciskanie hantli leżąc', 'Wyciskanie hantli na skosie', 'Rozpiętki z hantlami', 'Krzyżowanie linek (brama)', 'Pompki', 'Dipy (pompki na poręczach)'],
+  'Plecy': ['Martwy ciąg', 'Martwy ciąg sumo', 'Martwy ciąg rumuński', 'Podciąganie nachwytem', 'Podciąganie podchwytem', 'Wiosłowanie sztangą', 'Wiosłowanie hantlem', 'Ściąganie drążka wyciągu górnego', 'Przyciąganie linki wyciągu dolnego', 'Szrugsy (unoszenie barków)'],
+  'Nogi': ['Przysiad ze sztangą', 'Przysiad przedni', 'Przysiad bułgarski', 'Goblet squat', 'Wypychanie nogami na suwnicy', 'Wykroki', 'Prostowanie nóg na maszynie', 'Uginanie nóg na maszynie', 'Hip thrust', 'Wspięcia na palce (łydki)'],
+  'Barki': ['Wyciskanie żołnierskie (OHP)', 'Wyciskanie hantli nad głowę', 'Wznosy bokiem', 'Wznosy w przód', 'Face pull', 'Odwrotne rozpiętki'],
+  'Ramiona': ['Uginanie ramion ze sztangą', 'Uginanie ramion z hantlami', 'Uginanie młotkowe', 'Wyciskanie francuskie', 'Prostowanie ramion na wyciągu', 'Wyciskanie wąsko'],
+  'Brzuch': ['Spięcia brzucha', 'Unoszenie nóg w zwisie', 'Plank (deska)', 'Russian twist'],
+  'Inne': ['Kettlebell swing', 'Burpees', 'Thruster']
+};
+const KEYS = {
+  'Wyciskanie leżąc': 'ława ławka płaska bench sztanga klata', 'Wyciskanie na ławce skośnej': 'skos incline ława', 'Wyciskanie hantli leżąc': 'ława hantle',
+  'Martwy ciąg': 'mc deadlift', 'Martwy ciąg sumo': 'mc deadlift', 'Martwy ciąg rumuński': 'rdl mc', 'Przysiad ze sztangą': 'squat przysiady',
+  'Przysiad przedni': 'front squat', 'Wyciskanie żołnierskie (OHP)': 'barki stojąc nad głowę', 'Podciąganie nachwytem': 'drążek pull up',
+  'Podciąganie podchwytem': 'drążek chin up', 'Wypychanie nogami na suwnicy': 'suwnica leg press', 'Dipy (pompki na poręczach)': 'poręcze',
+  'Uginanie ramion ze sztangą': 'biceps', 'Uginanie ramion z hantlami': 'biceps', 'Uginanie młotkowe': 'biceps hammer', 'Wyciskanie francuskie': 'triceps',
+  'Prostowanie ramion na wyciągu': 'triceps', 'Wspięcia na palce (łydki)': 'łydki', 'Spięcia brzucha': 'brzuch brzuszki'
+};
+const LIST = Object.entries(CATALOG).flatMap(([cat, l]) => l.map(n => ({ n, a: cat, k: KEYS[n] || '' })));
+const f1 = n => (+n || 0).toLocaleString('pl-PL', { maximumFractionDigits: 2 });
+
+function items() {
+  // Twoje ćwiczenia: od ostatnio robionych, z ostatnią serią
+  const last = new Map();
+  for (const s of K.allSets()) {
+    if (!s.ex) continue;
+    const k = fold(s.ex), o = last.get(k);
+    if (!o || (s.date + String(s.t).padStart(15, '0')) > (o.date + String(o.t).padStart(15, '0'))) last.set(k, s);
+  }
+  const mine = [...last.values()].sort((a, b) => (b.date + String(b.t).padStart(15, '0')).localeCompare(a.date + String(a.t).padStart(15, '0')))
+    .map(s => ({ n: s.ex, a: 'Twoje · ostatnio ' + (+s.w ? f1(s.w) + ' kg' : 'bez obc.') + ' × ' + (+s.r || 0) }));
+  const seen = new Set(mine.map(x => fold(x.n)));
+  return [...mine, ...LIST.filter(x => !seen.has(fold(x.n)))];
+}
+
+listPicker(document.getElementById('s-ex'), { items, newWord: 'nowego ćwiczenia' });

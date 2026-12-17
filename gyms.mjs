@@ -80,15 +80,16 @@ function all() {
   }
   return list;
 }
-function search(q) {
-  const words = fold(q).split(/\s+/).filter(Boolean), list = all();
+function searchIn(list, q) {
+  const words = fold(q).split(/\s+/).filter(Boolean);
   if (!words.length) return list;
-  return list.filter(g => { const h = fold(g.n + ' ' + g.a); return words.every(w => h.includes(w)) })
+  return list.filter(g => { const h = fold(g.n + ' ' + (g.a || '') + ' ' + (g.k || '')); return words.every(w => h.includes(w)) })
     .sort((x, y) => (fold(y.n).startsWith(words[0]) ? 1 : 0) - (fold(x.n).startsWith(words[0]) ? 1 : 0));
 }
 
-// Podpina rozwijaną listę pod pole tekstowe.
-export function gymPicker(input) {
+// Ogólna rozwijana lista z wyszukiwaniem pod polem tekstowym.
+// opts: items() -> [{n, a}], newWord ('nowej siłowni'), note() -> dodatkowy tekst, onOpen() -> Promise
+export function listPicker(input, opts) {
   input.removeAttribute('list');
   input.setAttribute('autocomplete', 'off');
   input.setAttribute('role', 'combobox');
@@ -97,19 +98,22 @@ export function gymPicker(input) {
   box.className = 'gp'; box.hidden = true; box.setAttribute('role', 'listbox');
   box.id = input.id + '-list'; input.setAttribute('aria-controls', box.id);
   input.insertAdjacentElement('afterend', box);
-  const wrap = input.parentElement; wrap.classList.add('gp-wrap');
+  input.parentElement.classList.add('gp-wrap');
 
   const draw = () => {
-    const q = input.value.trim(), res = search(q), shown = res.slice(0, 60);
+    const q = input.value.trim(), res = searchIn(opts.items(), q), shown = res.slice(0, 60);
     let html = shown.map((g, i) => `<button type="button" role="option" data-i="${i}"><b>${esc(g.n)}</b>${g.a ? `<small>${esc(g.a)}</small>` : ''}</button>`).join('');
     if (res.length > shown.length) html += `<p class="gp-more">…i ${res.length - shown.length} więcej. Wpisz więcej liter, żeby zawęzić.</p>`;
-    if (q && !res.some(g => fold(g.n) === fold(q))) html += `<button type="button" class="gp-new" data-new="1">+ Użyj „${esc(q)}” jako nowej siłowni</button>`;
-    if (!osm && loading) html += '<p class="gp-more">Pobieram listę siłowni Warszawy…</p>';
-    else if (!osm) html += '<p class="gp-more">Pełna lista siłowni pobierze się, gdy będziesz online.</p>';
-    if (!html) html = '<p class="gp-more">Brak siłowni. Wpisz nazwę.</p>';
+    if (q && !res.some(g => fold(g.n) === fold(q))) html += `<button type="button" class="gp-new" data-new="1">+ Użyj „${esc(q)}” jako ${opts.newWord}</button>`;
+    const note = opts.note && opts.note();
+    if (note) html += `<p class="gp-more">${esc(note)}</p>`;
+    if (!html) html = '<p class="gp-more">Brak wyników. Wpisz nazwę.</p>';
     box.innerHTML = html; box._res = shown;
   };
-  const open = () => { draw(); box.hidden = false; input.setAttribute('aria-expanded', 'true'); if (!osm && !loading) loadGyms().then(() => { if (!box.hidden) draw() }); else if (loading) loading.then(() => { if (!box.hidden) draw() }) };
+  const open = () => {
+    draw(); box.hidden = false; input.setAttribute('aria-expanded', 'true');
+    const p = opts.onOpen && opts.onOpen(); if (p) p.then(() => { if (!box.hidden) draw() });
+  };
   const close = () => { box.hidden = true; input.setAttribute('aria-expanded', 'false') };
   input.addEventListener('focus', open);
   input.addEventListener('input', open);
@@ -119,7 +123,17 @@ export function gymPicker(input) {
     const b = e.target.closest('button'); if (!b) return;
     if (!b.dataset.new) { const g = box._res[+b.dataset.i]; input.value = g.n }
     close(); input.blur();
-    input.dispatchEvent(new Event('change', { bubbles: true }));
+    for (const t of ['input', 'change']) input.dispatchEvent(new Event(t, { bubbles: true }));
+    close();
   });
   input.addEventListener('blur', () => setTimeout(close, 150));
+}
+
+export function gymPicker(input) {
+  listPicker(input, {
+    items: all,
+    newWord: 'nowej siłowni',
+    note: () => !osm && loading ? 'Pobieram listę siłowni Warszawy…' : !osm ? 'Pełna lista siłowni pobierze się, gdy będziesz online.' : '',
+    onOpen: () => !osm && !loading ? loadGyms() : loading
+  });
 }
