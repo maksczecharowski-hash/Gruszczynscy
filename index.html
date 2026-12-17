@@ -104,6 +104,8 @@ summary{font-weight:600;cursor:pointer;min-height:30px}
 .pub-h{margin:0 0 8px;font:700 22px/1.1 "Barlow Condensed",sans-serif}
 #pub-f{display:flex;flex-wrap:wrap;gap:10px}
 #pub-f[hidden]{display:none}
+.pub-ph{flex:1 1 100%;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.lbl2{font-size:14px;color:var(--mute)}
 #pub-prev{max-width:100%;max-height:220px;border-radius:10px;object-fit:cover}
 #pub-prev[hidden]{display:none}
 #team-auth{margin-bottom:12px}
@@ -207,7 +209,7 @@ body.locked{overflow:hidden}
    <form id="pub-f" autocomplete="off" hidden>
     <label class="grow">Siłownia<input id="pub-gym" list="gymlist" maxlength="80" placeholder="np. CityFit Mokotów"></label>
     <label class="grow">Komentarz (opcjonalnie)<input id="pub-note" maxlength="500" placeholder="np. nowy rekord w przysiadzie"></label>
-    <label class="grow">Zdjęcie (opcjonalnie)<input id="pub-photo" type="file" accept="image/*"></label>
+    <div class="grow pub-ph"><span class="lbl2">Zdjęcie (opcjonalnie)</span><label for="pub-photo" class="pick-b">Dodaj zdjęcie z treningu</label><input id="pub-photo" type="file" accept="image/*" hidden></div>
     <img id="pub-prev" alt="Podgląd zdjęcia" hidden>
     <div class="btns"><button type="submit" class="pri" id="pub-go">Opublikuj trening</button></div>
     <p id="pub-msg" class="note" role="status"></p>
