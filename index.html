@@ -510,7 +510,11 @@ $('imp').addEventListener('change',async e=>{
 
 // instalacja i praca bez internetu
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
-if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+if('serviceWorker' in navigator){
+ const had=!!navigator.serviceWorker.controller;let reloaded=false;
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!reloaded){reloaded=true;location.reload()}});
+ addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')r.update().catch(()=>{})})}).catch(()=>{}));
+}
 {
  const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
  let dismissed=false;try{dismissed=localStorage.getItem('kis-install-x')==='1'}catch(e){}
