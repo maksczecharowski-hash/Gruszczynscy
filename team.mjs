@@ -626,6 +626,8 @@ function ladder(tiers, val, mk) {
 function badgeList(b) {
   return [
     { id: 'work', on: b.bestWeek >= 5, t: 'Pracuś', d: 'min. 5 treningów w jednym tygodniu', ic: '5×', cls: 'b-work', prog: `najlepszy tydzień: ${b.bestWeek}/5` },
+    // Mężczyzna zostaje na stałe, także po wyższych progach ławy
+    ...(b.bench >= 120 ? [{ id: 'man', on: true, t: 'Mężczyzna', d: '100 kg na ławie', ic: '100<small>ława</small>', cls: MEDAL[2] }] : []),
     ...ladder(BENCH_T, b.bench, (t, i) => ({ id: t === 100 ? 'man' : 'b' + t, t: t === 100 ? 'Mężczyzna' : `Ława ${t} kg`, d: `${t} kg na ławie`, ic: `${t}<small>ława</small>`, cls: MEDAL[i], prog: `rekord: ${f1(b.bench)}/${t} kg` })),
     ...ladder(SQUAT_T, b.squat, (t, i) => ({ id: 's' + t, t: `Przysiad ${t} kg`, d: `${t} kg w przysiadzie`, ic: `${t}<small>przysiad</small>`, cls: MEDAL[i], prog: `rekord: ${f1(b.squat)}/${t} kg` })),
     ...ladder(TIERS, b.total, (t, i) => ({ id: 't' + t, t: `${t} treningów`, d: `${t} odbytych treningów`, ic: t, cls: MEDAL[i], prog: `${b.total}/${t}` }))
