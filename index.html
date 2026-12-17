@@ -7,11 +7,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Kalorie">
+<meta name="apple-mobile-web-app-title" content="Gruszczyńscy">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Kalorie i serie</title>
+<title>Gruszczyńscy</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -139,7 +139,7 @@ summary{font-weight:600;cursor:pointer;min-height:30px}
 <header class="band">
  <div class="wrap">
   <div class="top">
-   <span class="brand">Kalorie i serie</span>
+   <span class="brand">Gruszczyńscy</span>
    <div class="dnav"><button id="prev" aria-label="Poprzedni dzień">‹</button><button id="today" class="dlabel" title="Wróć do dziś">Dziś</button><button id="next" aria-label="Następny dzień">›</button></div>
   </div>
   <div class="kc">
@@ -373,7 +373,7 @@ $('exp').addEventListener('click',async()=>{
  const data=JSON.stringify({app:'kalorie-serie',v:1,saved:new Date().toISOString(),meals:[...S.meals.values()],sets:[...S.sets.values()],cfg:S.cfg});
  const name='kalorie-serie-'+key(new Date())+'.json';
  const file=new File([data],name,{type:'application/json'});
- try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Kopia: Kalorie i serie'});$('bk-msg').textContent='Kopia gotowa.';return}}catch(e){if(e&&e.name==='AbortError')return}
+ try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Kopia: Gruszczyńscy'});$('bk-msg').textContent='Kopia gotowa.';return}}catch(e){if(e&&e.name==='AbortError')return}
  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
  $('bk-msg').textContent='Zapisano plik '+name+'.';
 });

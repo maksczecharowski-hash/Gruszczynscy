@@ -1,4 +1,4 @@
-# Kalorie i serie
+# Gruszczyńscy
 
 Prosta aplikacja na telefon do liczenia kalorii posiłków i zapisywania serii na siłowni.
 Działa bez internetu i instaluje się z przeglądarki (PWA).
