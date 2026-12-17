@@ -94,6 +94,11 @@ button.post-h:disabled{cursor:default}
 .cm-more{display:block;margin-top:6px}
 .cm-f{display:flex;gap:8px;margin-top:8px}
 .cm-f button{min-height:46px;border-radius:10px;border:0;padding:0 14px;font-weight:600;background:var(--acc);color:#fff;flex:none}
+.push-ban{margin-bottom:14px;border:2px solid var(--acc);display:flex;flex-wrap:wrap;gap:8px}
+.push-ban[hidden]{display:none}
+.push-ban p{margin:0;flex:1 1 100%}
+.pf-push{margin-top:10px}
+.pf-push button{width:100%;min-height:46px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600}
 .ai-row{flex:1 1 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .ai-row[hidden]{display:none}
 .ai-row button{min-height:48px;border-radius:12px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);font-weight:600;font-size:15px;padding:4px 8px;line-height:1.2}
@@ -405,6 +410,7 @@ body.locked{overflow:hidden}
  </section>
 
  <section id="v-ekipa" hidden>
+  <div id="push-ban" class="card push-ban" hidden><p><b>Chcesz wiedzieć, kiedy ktoś z ekipy trenuje?</b><br>Włącz powiadomienia, a telefon da znać o każdym nowym treningu.</p><div class="btns"><button type="button" id="push-x">Nie teraz</button><button type="button" class="pri" id="push-on">Włącz powiadomienia</button></div><p id="push-msg" class="note"></p></div>
   <div id="team-auth"></div>
   <div class="team-bar"><select id="team-gym" aria-label="Filtruj po siłowni"><option value="">Wszystkie siłownie</option></select><button id="team-ref" type="button">Odśwież</button></div>
   <div id="team-top"></div>

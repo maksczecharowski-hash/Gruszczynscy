@@ -181,3 +181,23 @@ create policy "swoje komentarze" on public.comments for all to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 grant select, insert, update, delete on public.reactions, public.comments to authenticated;
 revoke all on public.reactions, public.comments from anon;
+
+-- Powiadomienia push o nowych treningach
+alter table public.workouts add column if not exists notified_at timestamptz;
+create table if not exists public.push_subs (
+  endpoint text primary key,
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  p256dh text not null,
+  auth text not null,
+  created_at timestamptz not null default now()
+);
+alter table public.push_subs enable row level security;
+drop policy if exists "swoje subskrypcje" on public.push_subs;
+create policy "swoje subskrypcje" on public.push_subs for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+grant select, insert, update, delete on public.push_subs to authenticated;
+revoke all on public.push_subs from anon;
+-- Klucze do powiadomień (tworzy je sama funkcja notify; niedostępne dla aplikacji)
+create table if not exists public.app_secrets (k text primary key, v text not null);
+alter table public.app_secrets enable row level security;
+revoke all on public.app_secrets from anon, authenticated;

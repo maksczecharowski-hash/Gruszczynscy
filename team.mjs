@@ -192,7 +192,7 @@ async function afterAuth() {
   } catch { me = cached }
   if (!complete(me)) { renderProfileForm(true); return }
   profiles.set(me.id, me);
-  hideGate(); renderBar(); renderMeBtn(); aiVisible(); checkNewBadges(); syncNow(); renderPub(); planGate(); loaded = false; loadGyms(); loadMyWorkouts();
+  hideGate(); renderBar(); renderMeBtn(); aiVisible(); checkNewBadges(); syncNow(); renderPushBanner(); renderPub(); planGate(); loaded = false; loadGyms(); loadMyWorkouts();
   sb.from('workouts').select('gym').not('gym', 'is', null).limit(500).then(r => r.data && addKnownGyms(r.data.filter(x => x.gym).map(x => x.gym.trim())));
   if (view === 'ekipa') loadFeed();
   if (view === 'plan') loadPlans();
@@ -427,7 +427,7 @@ $('pub-f').addEventListener('submit', async e => {
   const known = gym && gyms.find(g => norm(g) === norm(gym));
   go.disabled = true; msg.textContent = 'Publikuję…';
   try {
-    let id = pubMap()[day], oldPhoto = null, oldVideo = null;
+    let id = pubMap()[day], oldPhoto = null, oldVideo = null, isNew = false;
     if (id) {
       const { data } = await sb.from('workouts').select('*').eq('id', id).maybeSingle();
       if (!data) id = null; else { oldPhoto = data.photo_path; oldVideo = data.video_path }
@@ -438,7 +438,7 @@ $('pub-f').addEventListener('submit', async e => {
       const d = await sb.from('sets').delete().eq('workout_id', id); if (d.error) throw d.error;
     } else {
       const r = await sb.from('workouts').insert(row).select('id').single(); if (r.error) throw r.error;
-      id = r.data.id;
+      id = r.data.id; isNew = true;
     }
     setPub(day, id);
     const ins = !sets.length ? {} : await sb.from('sets').insert(sets.map((s, i) => ({ workout_id: id, exercise: s.ex.slice(0, 60), weight: +s.w || 0, reps: Math.max(1, Math.round(+s.r || 1)), position: i })));
@@ -465,6 +465,7 @@ $('pub-f').addEventListener('submit', async e => {
     if (gym) LS.set('kis-gym', known || gym);
     photoBlob = null; $('pub-photo').value = ''; $('pub-prev').hidden = true; videoFile = null; $('pub-video').value = ''; $('pub-vprev').hidden = true; $('pub-vprev').removeAttribute('src'); $('pub-note').value = ''; $('pub-dur').value = ''; pubKind = ''; if (gym) addKnownGyms([known || gym]);
     msg.innerHTML = 'Opublikowano. Zobacz w zakładce <a href="#ekipa">Gruszczyńscy</a>.';
+    if (isNew) sb.functions.invoke('notify', { body: { workout_id: id } }).catch(() => {});
     checkNewBadges().then(nw => { if (nw.length) { const p = document.createElement('p'); p.className = 'new-bd'; p.textContent = (nw.length > 1 ? 'Nowe odznaki: ' : 'Nowa odznaka: ') + nw.map(x => x.t).join(', ') + '! Zobacz w swoim profilu.'; msg.after(p); setTimeout(() => p.remove(), 12000) } });
     renderPub(); loaded = false; loadMyWorkouts();
   } catch (err) { msg.textContent = errText(err) }
@@ -790,7 +791,7 @@ async function openProfile(uid) {
     body.innerHTML = `<div class="pf-h">${avatar(p, urls.get(p.avatar_path), 'xl')}<h2>${esc(fullName(p))}</h2></div>
       <div class="pf-stats">${stat('Waga', p.weight_kg != null ? f1(+p.weight_kg) + ' kg' : '–')}${stat('Wzrost', p.height_cm != null ? (+p.height_cm) + ' cm' : '–')}${stat('Treningi', total)}</div>
       ${upd ? `<p class="note" style="margin:6px 0 0">Waga i wzrost zaktualizowane ${esc(upd)}</p>` : ''}
-      ${mine ? '<div class="btns pf-act"><button type="button" class="pri" id="pf-edit">Edytuj profil</button><button type="button" id="pf-out">Wyloguj</button></div>' : ''}
+      ${mine ? '<div class="btns pf-act"><button type="button" class="pri" id="pf-edit">Edytuj profil</button><button type="button" id="pf-out">Wyloguj</button></div><div class="pf-push">' + (await pushButtonHTML()) + '<p id="pf-pmsg" class="note" style="margin:6px 0 0"></p></div>' : ''}
       ${bd ? badgesHTML(bd, mine) : ''}
       ${recs.length ? '<h3 style="margin-top:22px">Rekordy</h3><div class="tops">' + recs.map(r => `<div>${esc(r.exercise)}<b>${f1(+r.weight)} kg × ${+r.reps}</b></div>`).join('') + '</div>' : ''}
       <h3 style="margin-top:22px">Historia treningów</h3>
@@ -812,7 +813,8 @@ async function openProfile(uid) {
     };
     if (mine) {
       $('pf-edit').onclick = () => { closeSheet(); renderProfileForm(false) };
-      $('pf-out').onclick = () => { closeSheet(); sb.auth.signOut() };
+      $('pf-out').onclick = async () => { closeSheet(); await disablePush().catch(() => {}); sb.auth.signOut() };
+      const pb = $('pf-push'); if (pb) pb.onclick = async () => { await onPushClick(pb, $('pf-pmsg')); const st = await pushState(); pb.textContent = st === 'on' ? 'Powiadomienia: włączone (wyłącz)' : 'Włącz powiadomienia o treningach ekipy'; if (st === 'on') pb.dataset.on = '1'; else delete pb.dataset.on };
     }
     body.querySelectorAll('.post-h').forEach(b => { b.removeAttribute('data-prof'); b.disabled = true });
     body.querySelectorAll('.del').forEach(b => b.remove());
@@ -923,6 +925,59 @@ addEventListener('kis-change', () => {
 });
 addEventListener('online', () => { if (LS.get('kis-dirty') === '1') syncNow() });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - lastPull > 30000) syncNow() });
+
+// ---------- powiadomienia push ----------
+const b64u = s => { const b = atob((s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)) };
+const pushOk = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+async function pushState() {
+  if (!pushOk()) return 'unsupported';
+  if (Notification.permission === 'denied') return 'denied';
+  const reg = await navigator.serviceWorker.getRegistration(), sub = reg && await reg.pushManager.getSubscription();
+  return sub && Notification.permission === 'granted' ? 'on' : 'off';
+}
+async function enablePush() {
+  if (!pushOk()) throw new Error(/iphone|ipad/i.test(navigator.userAgent) && !navigator.standalone ? 'Na iPhonie powiadomienia działają tylko w aplikacji otwartej z ikony na ekranie głównym (iOS 16.4 lub nowszy).' : 'Ten telefon lub przeglądarka nie obsługuje powiadomień.');
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') throw new Error('Nie zezwolono na powiadomienia. Możesz to zmienić w Ustawieniach telefonu → Powiadomienia.');
+  const reg = await navigator.serviceWorker.ready;
+  const { data, error } = await sb.functions.invoke('notify', { method: 'GET' });
+  if (error || !data || !data.publicKey) throw new Error('Powiadomienia nie są jeszcze włączone na serwerze (brak funkcji notify w Supabase).');
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(data.publicKey) });
+  const j = sub.toJSON();
+  const r = await sb.from('push_subs').upsert({ endpoint: j.endpoint, user_id: user.id, p256dh: j.keys.p256dh, auth: j.keys.auth });
+  if (r.error) throw /push_subs/.test(r.error.message || '') ? new Error('Baza nie ma jeszcze tabeli na powiadomienia. Wklej SQL z czatu.') : r.error;
+  LS.set('kis-push-x', '1');
+}
+async function disablePush() {
+  const reg = pushOk() && await navigator.serviceWorker.getRegistration(), sub = reg && await reg.pushManager.getSubscription();
+  if (sub) { try { await sb.from('push_subs').delete().eq('endpoint', sub.endpoint) } catch {} await sub.unsubscribe() }
+}
+async function renderPushBanner() {
+  const box = $('push-ban'); if (!box) return;
+  box.hidden = true;
+  if (!(configured && user && me) || LS.get('kis-push-x') === '1') return;
+  const st = await pushState();
+  if (st !== 'off') return;
+  box.hidden = false;
+}
+async function pushButtonHTML() {
+  const st = await pushState();
+  return st === 'on' ? '<button type="button" id="pf-push" data-on="1">Powiadomienia: włączone (wyłącz)</button>'
+    : st === 'denied' ? '<p class="note" style="margin:10px 0 0">Powiadomienia są zablokowane w ustawieniach telefonu.</p>'
+    : st === 'unsupported' ? '<p class="note" style="margin:10px 0 0">Powiadomienia działają w aplikacji otwartej z ikony na ekranie głównym.</p>'
+    : '<button type="button" id="pf-push">Włącz powiadomienia o treningach ekipy</button>';
+}
+async function onPushClick(b, msgEl) {
+  b.disabled = true;
+  try {
+    if (b.dataset.on) { await disablePush(); msgEl.textContent = 'Powiadomienia wyłączone.' }
+    else { await enablePush(); msgEl.textContent = 'Gotowe! Dostaniesz powiadomienie, gdy ktoś z ekipy opublikuje trening.' }
+  } catch (e) { msgEl.textContent = String(e && e.message || e) }
+  b.disabled = false; renderPushBanner();
+}
+$('push-on').onclick = () => onPushClick($('push-on'), $('push-msg'));
+$('push-x').onclick = () => { LS.set('kis-push-x', '1'); $('push-ban').hidden = true };
 
 // ---------- start ----------
 let busy = false; // trwa zakładanie konta: profil zapisuje formularz, nie zdarzenie logowania
