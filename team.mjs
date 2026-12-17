@@ -137,24 +137,32 @@ function renderProfileForm(forced) {
     ${photoPicker(myAvatar)}
     <label class="grow">Imię<input id="g-fn" required maxlength="40" autocomplete="given-name" value="${esc(fn)}"></label>
     <label class="grow">Nazwisko<input id="g-ln" required maxlength="50" autocomplete="family-name" value="${esc(ln)}"></label>
+    <label>Waga (kg)<input id="g-w" type="number" inputmode="decimal" step="0.1" min="30" max="300" placeholder="np. 82,5" value="${me && me.weight_kg != null ? esc(+me.weight_kg) : ''}"></label>
+    <label>Wzrost (cm)<input id="g-h" type="number" inputmode="numeric" step="1" min="100" max="250" placeholder="np. 183" value="${me && me.height_cm != null ? esc(+me.height_cm) : ''}"></label>
+    <p class="note" style="flex:1 1 100%;margin:0">Waga i wzrost są widoczne dla ekipy w Twoim profilu. Możesz je zostawić puste.</p>
     <div class="btns">${forced ? '<button type="button" id="g-out">Wyloguj</button>' : '<button type="button" id="g-x">Anuluj</button>'}<button class="pri" id="g-go">Zapisz</button></div>
     <p id="g-msg" class="note" role="status"></p></form>`);
   bindPicker();
-  if (forced) $('g-out').onclick = () => sb.auth.signOut(); else $('g-x').onclick = hideGate;
+  if (forced) $('g-out').onclick = () => sb.auth.signOut(); else $('g-x').onclick = () => { hideGate(); openProfile(user.id) };
   $('g-f').onsubmit = async e => {
     e.preventDefault();
     const msg = $('g-msg'), go = $('g-go');
     if (!pickedAvatar && !(me && me.avatar_path)) { msg.textContent = 'Dodaj zdjęcie profilowe.'; return }
+    const w = $('g-w').value.trim() ? Math.round(parseFloat($('g-w').value.replace(',', '.')) * 10) / 10 : null;
+    const h = $('g-h').value.trim() ? Math.round(+$('g-h').value) : null;
+    if (w != null && !(w >= 30 && w <= 300)) { msg.textContent = 'Waga: wpisz liczbę od 30 do 300 kg.'; return }
+    if (h != null && !(h >= 100 && h <= 250)) { msg.textContent = 'Wzrost: wpisz liczbę od 100 do 250 cm.'; return }
     go.disabled = true; msg.textContent = 'Zapisuję…';
     try {
-      await saveProfile(clean($('g-fn').value), clean($('g-ln').value), pickedAvatar);
+      await saveProfile(clean($('g-fn').value), clean($('g-ln').value), pickedAvatar, { w, h });
       LS.set('kis-pending', null);
       await afterAuth();
+      if (!forced) openProfile(user.id);
     } catch (err) { msg.textContent = errText(err); go.disabled = false }
   };
 }
 
-async function saveProfile(fn, ln, blob) {
+async function saveProfile(fn, ln, blob, body) {
   if (!fn || !ln) throw new Error('Podaj imię i nazwisko.');
   let path = me && me.avatar_path, old = null;
   if (blob) {
@@ -164,10 +172,12 @@ async function saveProfile(fn, ln, blob) {
     old = path; path = np;
   }
   const row = { id: user.id, name: `${fn} ${ln}`.slice(0, 90), first_name: fn, last_name: ln, avatar_path: path };
+  const ow = me && me.weight_kg != null ? +me.weight_kg : null, oh = me && me.height_cm != null ? +me.height_cm : null;
+  if (body && (body.w !== ow || body.h !== oh)) Object.assign(row, { weight_kg: body.w, height_cm: body.h, body_updated_at: new Date().toISOString() });
   const { error } = await sb.from('profiles').upsert(row);
-  if (error) throw error;
+  if (error) throw /weight_kg|height_cm|body_updated_at/.test(error.message || '') ? new Error('Baza nie ma jeszcze pól na wagę i wzrost. Wklej w Supabase brakujący SQL (instrukcja w czacie).') : error;
   if (old && old !== path) sb.storage.from('photos').remove([old]);
-  me = row; LS.set('kis-me', JSON.stringify(row)); myAvatar = '';
+  me = { ...(me || {}), ...row }; LS.set('kis-me', JSON.stringify(row)); myAvatar = '';
 }
 
 // Po zalogowaniu: sprawdź profil. Bez internetu wpuść, jeśli profil był już kompletny.
@@ -175,14 +185,14 @@ async function afterAuth() {
   let cached = null; try { cached = JSON.parse(LS.get('kis-me') || 'null') } catch {}
   if (cached && cached.id !== user.id) cached = null;
   try {
-    const { data, error } = await sb.from('profiles').select('id,name,first_name,last_name,avatar_path').eq('id', user.id).maybeSingle();
+    const { data, error } = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
     if (error) throw error;
     me = data; LS.set('kis-me', data ? JSON.stringify(data) : null);
     if (me && me.avatar_path) myAvatar = (await signed([me.avatar_path])).get(me.avatar_path) || '';
   } catch { me = cached }
   if (!complete(me)) { renderProfileForm(true); return }
   profiles.set(me.id, me);
-  hideGate(); renderBar(); renderPub(); planGate(); loaded = false; loadGyms();
+  hideGate(); renderBar(); renderMeBtn(); renderPub(); planGate(); loaded = false; loadGyms();
   sb.from('workouts').select('gym').not('gym', 'is', null).limit(500).then(r => r.data && addKnownGyms(r.data.map(x => x.gym.trim())));
   if (view === 'ekipa') loadFeed();
   if (view === 'plan') loadPlans();
@@ -196,10 +206,12 @@ function renderBar() {
     box.innerHTML = '<div class="card"><p style="margin:0"><b>Ekipa nie jest jeszcze podłączona.</b></p><p class="note" style="margin-top:6px">Trzeba założyć darmową bazę Supabase i wpisać jej adres w pliku config.js. Instrukcja jest w README repozytorium.</p></div>';
     return;
   }
-  if (!user || !me) { box.innerHTML = ''; return }
-  box.innerHTML = `<div class="me">${avatar(me, myAvatar)}<b>${esc(me.first_name + ' ' + me.last_name)}</b><button id="t-edit" type="button">Edytuj profil</button><button id="t-out" type="button">Wyloguj</button></div>`;
-  $('t-out').onclick = () => sb.auth.signOut();
-  $('t-edit').onclick = () => renderProfileForm(false);
+  box.innerHTML = '';
+}
+function renderMeBtn() {
+  const b = $('me-btn');
+  b.hidden = !(user && me);
+  if (!b.hidden) b.innerHTML = avatar(me, myAvatar);
 }
 
 // ---------- feed ----------
@@ -212,7 +224,7 @@ async function loadFeed() {
     if (gym) q = q.eq('gym', gym);
     const [w, p, g, top] = await Promise.all([
       q,
-      sb.from('profiles').select('id,name,first_name,last_name,avatar_path'),
+      sb.from('profiles').select('*'),
       sb.from('workouts').select('gym').not('gym', 'is', null).order('created_at', { ascending: false }).limit(300),
       sb.from('sets').select('exercise,weight,reps,user_id').gt('weight', 0).order('weight', { ascending: false }).limit(1000)
     ]);
@@ -242,13 +254,16 @@ function renderTop(rows, urls) {
   const list = [...best.entries()].sort((a, b) => count.get(b[0]) - count.get(a[0])).slice(0, 6);
   $('team-top').innerHTML = list.length ? '<h3 style="margin-top:16px">Rekordy ekipy</h3><div class="tops">' + list.map(([, r]) => {
     const p = who(r.user_id);
-    return `<div>${esc(r.exercise)}<b>${f1(+r.weight)} kg × ${+r.reps}</b><span class="tp">${avatar(p, urls.get(p.avatar_path), 'sm')}${esc(fullName(p))}</span></div>`;
+    return `<div>${esc(r.exercise)}<b>${f1(+r.weight)} kg × ${+r.reps}</b><button type="button" class="tp" data-prof="${esc(r.user_id)}">${avatar(p, urls.get(p.avatar_path), 'sm')}${esc(fullName(p))}</button></div>`;
   }).join('') + '</div>' : '';
 }
 
 function renderFeed(rows, urls) {
   if (!rows.length) { $('team-feed').innerHTML = '<p class="empty">Nikt jeszcze nic nie opublikował. Zapisz serie w zakładce Trening i kliknij „Opublikuj trening”.</p>'; return }
-  $('team-feed').innerHTML = '<h3 style="margin-top:16px">Ostatnie treningi</h3>' + rows.map(w => {
+  $('team-feed').innerHTML = '<h3 style="margin-top:16px">Ostatnie treningi</h3>' + rows.map(w => postHTML(w, urls)).join('');
+}
+function postHTML(w, urls) {
+  {
     const sets = (w.sets || []).slice().sort((a, b) => a.position - b.position);
     const ex = [];
     sets.forEach(s => { let e = ex.find(x => norm(x.n) === norm(s.exercise)); if (!e) ex.push(e = { n: s.exercise, l: [] }); e.l.push(s) });
@@ -257,7 +272,7 @@ function renderFeed(rows, urls) {
     const when = K.parse(w.done_on).toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'short' });
     const img = w.photo_path && urls.get(w.photo_path);
     return `<article class="post">
-      <div class="post-h">${avatar(p, urls.get(p.avatar_path))}<div><b>${esc(name)}</b><small>${esc(when)}</small></div></div>
+      <button type="button" class="post-h" data-prof="${esc(w.user_id)}">${avatar(p, urls.get(p.avatar_path))}<div><b>${esc(name)}</b><small>${esc(when)}</small></div></button>
       ${w.kind ? `<span class="kind">${esc(w.kind)}${w.duration_min ? ' · ' + (+w.duration_min) + ' min' : ''}</span>` : w.duration_min ? `<span class="kind">${+w.duration_min} min</span>` : ''}${w.gym ? `<span class="gym">${esc(w.gym)}</span>` : ''}
       ${w.note ? `<p style="margin:8px 0 0">${esc(w.note)}</p>` : ''}
       ${img ? `<img class="ph" src="${esc(img)}" alt="Zdjęcie z treningu: ${esc(name)}" loading="lazy">` : ''}
@@ -265,7 +280,7 @@ function renderFeed(rows, urls) {
       ${sets.length ? `<div class="vol">${sets.length} ${serie(sets.length)} · ${fmt(vol)} kg objętości</div>` : ''}
       ${w.user_id === user.id ? `<button class="del" type="button" data-del="${esc(w.id)}" data-photo="${esc(w.photo_path || '')}">Usuń post</button>` : ''}
     </article>`;
-  }).join('');
+  }
 }
 
 $('team-feed').addEventListener('click', async e => {
@@ -390,7 +405,7 @@ function planItem(p) {
   const mine = p.user_id === user.id, joined = joins.includes(user.id);
   const meta = [p.gym, p.note].filter(Boolean).map(esc).join(' · ');
   return `<div class="pl-it"><div class="pl-time">${hm(p.start_time)}${p.end_time ? `<small>do ${hm(p.end_time)}</small>` : ''}</div>
-    <div class="pl-b"><div class="pl-who">${avatar(o, plUrls.get(o.avatar_path))}${esc(fullName(o))}</div>
+    <div class="pl-b"><button type="button" class="pl-who" data-prof="${esc(p.user_id)}">${avatar(o, plUrls.get(o.avatar_path))}${esc(fullName(o))}</button>
     <span class="kind">${esc(p.kind)}</span>
     ${meta ? `<div class="pl-meta">${meta}</div>` : ''}
     ${joins.length ? `<div class="pl-join">${joins.map(id => { const q = who(id); return avatar(q, plUrls.get(q.avatar_path)) }).join('')}<span style="margin-left:8px">Dołącza: ${joins.map(id => esc(who(id).first_name || '?')).join(', ')}</span></div>` : ''}
@@ -415,7 +430,7 @@ async function loadPlans() {
     const from = K.key(wkStart), to = K.key(addDays(wkStart, 6));
     const [pl, pr] = await Promise.all([
       sb.from('plans').select('id,user_id,day,start_time,end_time,kind,gym,note,plan_joins(user_id)').gte('day', from).lte('day', to).order('day').order('start_time'),
-      sb.from('profiles').select('id,name,first_name,last_name,avatar_path')
+      sb.from('profiles').select('*')
     ]);
     if (pl.error) throw pl.error;
     if (pr.error) throw pr.error;
@@ -486,6 +501,52 @@ $('pl-list').addEventListener('click', async e => {
   } catch (err) { b.disabled = false; b.textContent = errText(err) }
 });
 
+// ---------- profil (panel z boku) ----------
+const sheet = $('sheet');
+function closeSheet() { sheet.hidden = true; document.body.classList.remove('locked') }
+$('sh-x').onclick = closeSheet;
+sheet.addEventListener('click', e => { if (e.target === sheet) closeSheet() });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !sheet.hidden) closeSheet() });
+$('me-btn').onclick = () => openProfile(user.id);
+document.addEventListener('click', e => { const b = e.target.closest('[data-prof]'); if (b && user) openProfile(b.dataset.prof) });
+
+async function openProfile(uid) {
+  if (!user) return;
+  const body = $('sh-body'), mine = uid === user.id;
+  sheet.hidden = false; document.body.classList.add('locked');
+  let p = mine ? me : profiles.get(uid);
+  body.innerHTML = '<p class="empty">Ładuję profil…</p>';
+  try {
+    const [pr, ws, st] = await Promise.all([
+      sb.from('profiles').select('*').eq('id', uid).maybeSingle(),
+      sb.from('workouts').select('*,sets(exercise,weight,reps,position)').eq('user_id', uid).order('created_at', { ascending: false }).limit(10),
+      sb.from('sets').select('exercise,weight,reps').eq('user_id', uid).gt('weight', 0).order('weight', { ascending: false }).limit(500)
+    ]);
+    if (pr.error) throw pr.error;
+    p = pr.data || p || who(uid);
+    if (pr.data) { profiles.set(uid, pr.data); if (mine) { me = { ...me, ...pr.data }; LS.set('kis-me', JSON.stringify(me)) } }
+    const work = ws.data || [], urls = await signed([p.avatar_path, ...work.map(w => w.photo_path)]);
+    const best = new Map();
+    (st.data || []).forEach(r => { const k = norm(r.exercise), b = best.get(k); if (!b || +r.weight > +b.weight) best.set(k, r) });
+    const recs = [...best.values()].sort((a, b) => b.weight - a.weight).slice(0, 6);
+    const upd = p.body_updated_at ? new Date(p.body_updated_at).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+    const stat = (l, v) => `<div><span>${l}</span><b>${v}</b></div>`;
+    body.innerHTML = `<div class="pf-h">${avatar(p, urls.get(p.avatar_path), 'xl')}<h2>${esc(fullName(p))}</h2></div>
+      <div class="pf-stats">${stat('Waga', p.weight_kg != null ? f1(+p.weight_kg) + ' kg' : '–')}${stat('Wzrost', p.height_cm != null ? (+p.height_cm) + ' cm' : '–')}${stat('Treningi', work.length >= 10 ? '10+' : work.length)}</div>
+      ${upd ? `<p class="note" style="margin:6px 0 0">Waga i wzrost zaktualizowane ${esc(upd)}</p>` : ''}
+      ${mine ? '<div class="btns pf-act"><button type="button" class="pri" id="pf-edit">Edytuj profil</button><button type="button" id="pf-out">Wyloguj</button></div>' : ''}
+      ${recs.length ? '<h3 style="margin-top:22px">Rekordy</h3><div class="tops">' + recs.map(r => `<div>${esc(r.exercise)}<b>${f1(+r.weight)} kg × ${+r.reps}</b></div>`).join('') + '</div>' : ''}
+      <h3 style="margin-top:22px">Ostatnie treningi</h3>
+      ${work.length ? work.map(w => postHTML(w, urls)).join('') : '<p class="empty">Brak opublikowanych treningów.</p>'}`;
+    if (mine) {
+      $('pf-edit').onclick = () => { closeSheet(); renderProfileForm(false) };
+      $('pf-out').onclick = () => { closeSheet(); sb.auth.signOut() };
+    }
+    body.querySelectorAll('.post-h').forEach(b => { b.removeAttribute('data-prof'); b.disabled = true });
+    body.querySelectorAll('.del').forEach(b => b.remove());
+  } catch (err) { body.innerHTML = `<p class="empty">${esc(errText(err))}</p>` }
+}
+
 // ---------- start ----------
 let busy = false; // trwa zakładanie konta: profil zapisuje formularz, nie zdarzenie logowania
 async function start() {
@@ -502,7 +563,7 @@ async function start() {
     if (!user && !was && ev !== 'INITIAL_SESSION') return; // np. nieudane logowanie: formularz zostaje z komunikatem
     setTimeout(() => {
       if (user) afterAuth();
-      else { mode = 'login'; me = null; myAvatar = ''; LS.set('kis-me', null); renderBar(); renderPub(); $('team-feed').innerHTML = ''; $('team-top').innerHTML = ''; plans = []; $('pl-list').innerHTML = ''; planGate(); renderLogin() }
+      else { mode = 'login'; me = null; myAvatar = ''; closeSheet(); renderMeBtn(); LS.set('kis-me', null); renderBar(); renderPub(); $('team-feed').innerHTML = ''; $('team-top').innerHTML = ''; plans = []; $('pl-list').innerHTML = ''; planGate(); renderLogin() }
     }, 0);
   });
 }

@@ -125,3 +125,8 @@ revoke all on public.profiles, public.workouts, public.sets, public.plans, publi
 -- Rodzaj i czas treningu (np. BJJ, 90 min) — trening może nie mieć serii
 alter table public.workouts add column if not exists kind text check (char_length(kind) <= 30);
 alter table public.workouts add column if not exists duration_min int check (duration_min between 1 and 600);
+
+-- Waga i wzrost w profilu (widoczne dla zalogowanych)
+alter table public.profiles add column if not exists weight_kg numeric(5,1) check (weight_kg between 30 and 300);
+alter table public.profiles add column if not exists height_cm int check (height_cm between 100 and 250);
+alter table public.profiles add column if not exists body_updated_at timestamptz;

@@ -35,7 +35,28 @@ main.wrap{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .bk input{display:none}
 .top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .brand{font:700 20px/1 "Barlow Condensed",sans-serif;letter-spacing:.01em}
-.dnav{display:flex;align-items:center;gap:4px}
+.dnav{display:flex;align-items:center;gap:4px;order:3;flex:1 1 100%}
+.dnav .dlabel{flex:1}
+.me-btn{order:2;margin-left:auto;border:0;background:none;padding:0;border-radius:50%;width:44px;height:44px;flex:none}
+.me-btn .ava{width:44px;height:44px;border:2px solid #fff;background:#1d1d1f}
+.me-btn[hidden]{display:none}
+#sheet{position:fixed;inset:0;z-index:15;background:rgb(0 0 0/.45);display:flex;justify-content:flex-end}
+#sheet[hidden]{display:none}
+.sh-in{width:min(440px,100%);height:100%;overflow-y:auto;background:var(--bg);padding:calc(16px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));animation:shIn .22s ease-out;position:relative}
+@keyframes shIn{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.sh-in{animation:none}}
+.sh-x{position:sticky;top:0;float:right;width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);background:var(--bg);font-size:18px;z-index:2}
+.pf-h{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:8px;text-align:center}
+.pf-h h2{margin:0;font:700 32px/1.05 "Barlow Condensed",sans-serif}
+.ava.xl{width:120px;height:120px;font-size:40px}
+.pf-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:18px}
+.pf-stats div{background:var(--card);border-radius:12px;padding:10px 12px;font-size:14px;color:var(--mute);text-align:center}
+.pf-stats b{display:block;color:var(--ink);font:700 26px/1.1 "Barlow Condensed",sans-serif}
+.pf-act{margin-top:16px}
+.pf-act button{flex:1}
+button.post-h,button.pl-who,button.tp{border:0;background:none;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+button.post-h{display:flex;width:100%}
+button.post-h:disabled{cursor:default}
 .dnav button{background:rgb(255 255 255/.16);border:0;border-radius:10px;min-height:44px;min-width:44px;color:#fff;font-weight:600;padding:0 12px;font-size:17px}
 .dnav .dlabel{min-width:150px}
 .kc{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-top:18px}
@@ -212,6 +233,7 @@ body.locked{overflow:hidden}
  <div class="wrap">
   <div class="top">
    <span class="brand">Gruszczyńscy</span>
+   <button id="me-btn" class="me-btn" type="button" aria-label="Mój profil" hidden></button>
    <div class="dnav"><button id="prev" aria-label="Poprzedni dzień">‹</button><button id="today" class="dlabel" title="Wróć do dziś">Dziś</button><button id="next" aria-label="Następny dzień">›</button></div>
   </div>
   <div class="kc">
@@ -321,6 +343,7 @@ body.locked{overflow:hidden}
  <p id="status" class="note" style="margin-top:14px"></p>
 </main>
 <div id="gate" hidden role="dialog" aria-modal="true" aria-label="Logowanie"></div>
+<div id="sheet" hidden role="dialog" aria-modal="true" aria-label="Profil"><div class="sh-in"><button id="sh-x" type="button" class="sh-x" aria-label="Zamknij">✕</button><div id="sh-body"></div></div></div>
 <div id="toast" hidden role="status"><span id="toast-t"></span><button id="toast-u">Cofnij</button></div>
 
 <script>
