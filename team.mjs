@@ -192,7 +192,7 @@ async function afterAuth() {
   } catch { me = cached }
   if (!complete(me)) { renderProfileForm(true); return }
   profiles.set(me.id, me);
-  hideGate(); renderBar(); renderMeBtn(); renderPub(); planGate(); loaded = false; loadGyms(); loadMyWorkouts();
+  hideGate(); renderBar(); renderMeBtn(); aiVisible(); renderPub(); planGate(); loaded = false; loadGyms(); loadMyWorkouts();
   sb.from('workouts').select('gym').not('gym', 'is', null).limit(500).then(r => r.data && addKnownGyms(r.data.filter(x => x.gym).map(x => x.gym.trim())));
   if (view === 'ekipa') loadFeed();
   if (view === 'plan') loadPlans();
@@ -655,6 +655,45 @@ async function openProfile(uid) {
   } catch (err) { body.innerHTML = `<p class="empty">${esc(errText(err))}</p>` }
 }
 
+// ---------- AI (Gemini przez Supabase): kalorie ze zdjęcia lub opisu ----------
+function aiVisible() { $('ai-row').hidden = !(configured && user && me) }
+const toB64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(blob) });
+async function askAI(body) {
+  const msg = $('sc-msg'), btns = [$('ai-photo-btn'), $('ai-text-btn')];
+  btns.forEach(b => b.disabled = true);
+  msg.textContent = body.image ? 'AI ogląda zdjęcie…' : 'AI liczy…';
+  try {
+    const { data, error } = await sb.functions.invoke('ai-meal', { body });
+    if (error) {
+      let m = error.message || String(error);
+      try { const j = await error.context.json(); if (j && j.error) m = j.error } catch {}
+      if (error.context && error.context.status === 404) m = 'AI nie jest jeszcze włączone (brak funkcji ai-meal w Supabase).';
+      throw new Error(m);
+    }
+    if (!data || data.error) throw new Error((data && data.error) || 'Brak odpowiedzi AI.');
+    if (body.image || !$('m-name').value.trim()) $('m-name').value = (data.nazwa + (data.porcja ? ', ' + data.porcja : '')).slice(0, 120);
+    $('m-kcal').value = data.kcal;
+    $('m-p').value = data.bialko_g || ''; $('m-c').value = data.weglowodany_g || ''; $('m-f').value = data.tluszcz_g || '';
+    msg.textContent = `Szacunek AI (pewność: ${data.pewnosc}). ${data.uwagi || ''} Sprawdź i popraw przed dodaniem.`;
+  } catch (e) {
+    const m = String(e && e.message || e);
+    msg.textContent = /Failed to send|fetch/i.test(m) ? 'Brak połączenia z AI. Spróbuj, gdy będziesz online.' : m;
+  }
+  btns.forEach(b => b.disabled = false);
+}
+$('ai-photo-btn').onclick = () => $('ai-photo').click();
+$('ai-photo').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try { const blob = await shrink(f, 1024); askAI({ image: await toB64(blob), mime: 'image/jpeg', text: $('m-name').value.trim() || undefined }) }
+  catch { $('sc-msg').textContent = 'Nie udało się wczytać zdjęcia. Wybierz inne.' }
+});
+$('ai-text-btn').onclick = () => {
+  const t = $('m-name').value.trim();
+  if (!t) { $('sc-msg').textContent = 'Najpierw wpisz w „Produkt lub danie”, co zjadłeś, np. „2 jajka sadzone i 2 kromki chleba”.'; $('m-name').focus(); return }
+  askAI({ text: t });
+};
+
 // ---------- start ----------
 let busy = false; // trwa zakładanie konta: profil zapisuje formularz, nie zdarzenie logowania
 async function start() {
@@ -671,7 +710,7 @@ async function start() {
     if (!user && !was && ev !== 'INITIAL_SESSION') return; // np. nieudane logowanie: formularz zostaje z komunikatem
     setTimeout(() => {
       if (user) afterAuth();
-      else { mode = 'login'; me = null; myAvatar = ''; myW = null; renderHist(); closeSheet(); renderMeBtn(); LS.set('kis-me', null); renderBar(); renderPub(); $('team-feed').innerHTML = ''; $('team-top').innerHTML = ''; plans = []; $('pl-list').innerHTML = ''; planGate(); renderLogin() }
+      else { mode = 'login'; me = null; myAvatar = ''; myW = null; renderHist(); closeSheet(); renderMeBtn(); aiVisible(); LS.set('kis-me', null); renderBar(); renderPub(); $('team-feed').innerHTML = ''; $('team-top').innerHTML = ''; plans = []; $('pl-list').innerHTML = ''; planGate(); renderLogin() }
     }, 0);
   });
 }
