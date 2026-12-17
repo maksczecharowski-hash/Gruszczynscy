@@ -598,28 +598,38 @@ $('hist').addEventListener('click', e => {
 
 // ---------- odznaki ----------
 const BENCH = /(wyciskani\w*.*(le[żz]|ław|law)|ław\w*\s*p[łl]ask|bench)/i, NOT_FLAT = /(sko[śs]n|incline|hantl|dumbbell|w[ąa]sk|smith)/i;
-const TIERS = [25, 50, 100, 250, 500];
+const TIERS = [25, 50, 100, 250, 500], BENCH_T = [60, 80, 100, 120, 140, 150], SQUAT_T = [100, 120, 140, 160, 180];
+const SQUAT = /(przysiad|squat)/i, NOT_SQUAT = /(bu[łl]gar|goblet|wykrok|split|pistol|hack|smith|suwnic|skok|jump)/i;
+const MEDAL = ['b-t25', 'b-t50', 'b-t100', 'b-t250', 'b-t500', 'b-top'];
 async function badgesFor(uid) {
   const [w, s] = await Promise.all([
     sb.from('workouts').select('done_on').eq('user_id', uid).limit(5000),
-    sb.from('sets').select('exercise,weight').eq('user_id', uid).gte('weight', 100).limit(2000)
+    sb.from('sets').select('exercise,weight').eq('user_id', uid).gte('weight', 60).limit(3000)
   ]);
   const days = (w.data || []).map(x => x.done_on), wk = new Map();
   new Set(days).forEach(d => { const k = K.key(monday(K.parse(d))); wk.set(k, (wk.get(k) || 0) + 1) });
-  return {
-    total: days.length,
-    bestWeek: Math.max(0, ...wk.values()),
-    bench: (s.data || []).some(x => +x.weight >= 100 && BENCH.test(x.exercise) && !NOT_FLAT.test(x.exercise))
-  };
+  let bench = 0, squat = 0;
+  (s.data || []).forEach(x => {
+    const kg = +x.weight || 0;
+    if (BENCH.test(x.exercise) && !NOT_FLAT.test(x.exercise)) bench = Math.max(bench, kg);
+    if (SQUAT.test(x.exercise) && !NOT_SQUAT.test(x.exercise)) squat = Math.max(squat, kg);
+  });
+  return { total: days.length, bestWeek: Math.max(0, ...wk.values()), bench, squat };
+}
+// drabinka: najwyższa zdobyta + następna do zdobycia
+function ladder(tiers, val, mk) {
+  const i = tiers.filter(t => val >= t).length - 1, out = [];
+  if (i >= 0) out.push({ ...mk(tiers[i], i), on: true });
+  if (i + 1 < tiers.length) out.push({ ...mk(tiers[i + 1], i + 1), on: false });
+  return out;
 }
 function badgeList(b) {
-  const tier = TIERS.filter(t => b.total >= t).pop(), next = TIERS.find(t => b.total < t);
   return [
-    { id: 'man', on: b.bench, t: 'Mężczyzna', d: '100 kg na ławie', ic: '100<small>kg</small>', cls: 'b-man', prog: 'jeszcze przed Tobą' },
     { id: 'work', on: b.bestWeek >= 5, t: 'Pracuś', d: 'min. 5 treningów w jednym tygodniu', ic: '5×', cls: 'b-work', prog: `najlepszy tydzień: ${b.bestWeek}/5` },
-    tier && { id: 't' + tier, on: true, t: `${tier} treningów`, d: `${tier} odbytych treningów`, ic: tier, cls: 'b-t' + tier },
-    next && { id: 't' + next, on: false, t: `${next} treningów`, d: `${next} odbytych treningów`, ic: next, cls: 'b-t' + next, prog: `${b.total}/${next}` }
-  ].filter(Boolean);
+    ...ladder(BENCH_T, b.bench, (t, i) => ({ id: t === 100 ? 'man' : 'b' + t, t: t === 100 ? 'Mężczyzna' : `Ława ${t} kg`, d: `${t} kg na ławie`, ic: `${t}<small>ława</small>`, cls: MEDAL[i], prog: `rekord: ${f1(b.bench)}/${t} kg` })),
+    ...ladder(SQUAT_T, b.squat, (t, i) => ({ id: 's' + t, t: `Przysiad ${t} kg`, d: `${t} kg w przysiadzie`, ic: `${t}<small>przysiad</small>`, cls: MEDAL[i], prog: `rekord: ${f1(b.squat)}/${t} kg` })),
+    ...ladder(TIERS, b.total, (t, i) => ({ id: 't' + t, t: `${t} treningów`, d: `${t} odbytych treningów`, ic: t, cls: MEDAL[i], prog: `${b.total}/${t}` }))
+  ];
 }
 function badgesHTML(b, mine) {
   const list = badgeList(b).filter(x => x.on || mine);
