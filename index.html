@@ -171,6 +171,39 @@ summary{font-weight:600;cursor:pointer;min-height:30px}
 .pl-act{display:flex;gap:8px;flex-wrap:wrap}
 .pl-act button{min-height:40px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);padding:0 12px;font-weight:600;font-size:14px}
 .pl-act .go{background:var(--acc);border-color:var(--acc);color:#fff}
+.pl-days button.sel{background:var(--ink);color:var(--bg)}
+.pl-days button.sel b{color:var(--bg)}
+.pl-days button.match::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--acc);margin-top:2px}
+.pl-days button.sel.match::after{background:#fff}
+.pl-dh h3{margin-top:8px}
+.mt{margin-top:12px;border:2px solid var(--acc)}
+.mt-h{margin:0;font:700 22px/1.1 "Barlow Condensed",sans-serif}
+.mt-it{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.mt-it:first-of-type{border-top:0}
+.mt-b{display:flex;flex-direction:column;gap:2px}
+.mt-b b{font-weight:600}
+.mt-t{font:700 20px/1.1 "Barlow Condensed",sans-serif;color:var(--acc2)}
+.mt-tags{display:flex;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.mt-tags b,.mt-tags span{border-radius:999px;padding:1px 8px;background:var(--bg);border:1px solid var(--line)}
+.mt-tags .t-ok{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.tl{display:flex;flex-direction:column;gap:6px}
+.tl-row{display:grid;grid-template-columns:104px minmax(0,1fr);gap:8px;align-items:center}
+.tl-who{display:flex;align-items:center;gap:4px;border:0;background:none;padding:0;font:inherit;font-size:13px;color:var(--ink);min-width:0}
+.tl-who span{display:flex;flex-direction:column;line-height:1.15;min-width:0;text-align:left}
+.tl-who b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tl-who small{color:var(--mute);font-size:12px;white-space:nowrap}
+.tl-track{position:relative;height:34px;background:var(--card);border-radius:8px;overflow:hidden}
+.tl-band{position:absolute;top:0;bottom:0;background:var(--acc);opacity:.12}
+.tl-bar{position:absolute;top:5px;bottom:5px;background:light-dark(#9a9aa3,#55565c);border-radius:6px}
+.tl-bar.me{background:var(--ink)}
+.tl-ov{position:absolute;top:5px;bottom:5px;background:var(--acc);border-radius:6px}
+.tl-axis .tl-track{height:18px;background:none;overflow:visible}
+.tl-axis .tl-track span{position:absolute;transform:translateX(-50%);font-size:12px;color:var(--mute)}
+.ov-tag{align-self:flex-start;font-size:13px;font-weight:600;color:var(--acc2)}
+.pl-it.mine .pl-time{color:var(--acc2)}
+.slot{display:flex;align-items:center;gap:6px;margin-top:6px}
+.slot input{flex:1}
+.slot .x[hidden]{visibility:hidden;display:inline-block}
 #pub{margin-top:24px;border:2px solid var(--acc)}
 #pub[hidden]{display:none}
 .pub-h{margin:0 0 8px;font:700 22px/1.1 "Barlow Condensed",sans-serif}
@@ -315,17 +348,16 @@ body.locked{overflow:hidden}
   <div id="pl-ui">
    <div class="pl-nav"><button id="pl-prev" type="button" aria-label="Poprzedni tydzień">‹</button><b id="pl-range"></b><button id="pl-next" type="button" aria-label="Następny tydzień">›</button></div>
    <div id="pl-days" class="pl-days"></div>
-   <button id="pl-add" type="button" class="pl-add">+ Wpisz swój trening</button>
+   <button id="pl-add" type="button" class="pl-add">+ Dodaj, kiedy możesz trenować</button>
    <form id="pl-f" class="card" autocomplete="off" hidden>
     <p class="pub-h" id="pl-ft">Kiedy trenujesz?</p>
     <label class="grow">Dzień<input id="pl-day" type="date" required></label>
-    <label>Od<input id="pl-from" type="time" step="900" required value="18:00"></label>
-    <label>Do<input id="pl-to" type="time" step="900" value="19:30"></label>
+    <div class="grow"><span class="lbl2">Kiedy możesz (od – do)</span><div id="pl-slots"></div><button type="button" id="pl-addslot" class="pick-b" style="margin-top:6px">+ Dodaj kolejny przedział</button></div>
     <div class="grow"><span class="lbl2">Jaki trening</span><div id="pl-kinds" class="kinds" role="radiogroup" aria-label="Rodzaj treningu"></div>
      <input id="pl-kind-x" maxlength="30" placeholder="albo wpisz własny, np. Barki + brzuch" style="margin-top:8px"></div>
     <label class="grow">Siłownia / klub (opcjonalnie)<input id="pl-gym" maxlength="80" placeholder="Stuknij i wybierz albo wpisz"></label>
     <label class="grow">Notatka (opcjonalnie)<input id="pl-note" maxlength="200" placeholder="np. szukam kogoś do asekuracji"></label>
-    <div class="btns"><button type="button" id="pl-cancel">Anuluj</button><button class="pri" id="pl-save">Zapisz w kalendarzu</button></div>
+    <div class="btns"><button type="button" id="pl-cancel">Anuluj</button><button class="pri" id="pl-save">Zapisz</button></div>
     <p id="pl-msg" class="note" role="status"></p>
    </form>
    <div id="pl-list"></div>

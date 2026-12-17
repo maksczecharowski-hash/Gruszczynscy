@@ -371,19 +371,24 @@ $('pub-f').addEventListener('submit', async e => {
 addEventListener('kis-render', () => { renderPub(); renderHist() });
 addEventListener('kis-view', e => { view = e.detail; if (view === 'ekipa' && user && me && !loaded) loadFeed(); if (view === 'plan') loadPlans() });
 
-// ---------- kalendarz treningów ----------
+// ---------- plan: przedziały czasu i z kim się pokrywasz ----------
 
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x };
 const monday = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x };
 const hm = t => t ? String(t).slice(0, 5) : '';
 const capF = s => s.charAt(0).toUpperCase() + s.slice(1);
-const treningi = n => n === 1 ? 'trening' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? 'treningi' : 'treningów';
-let wkStart = monday(new Date()), plans = [], plEdit = null, plKind = '', plUrls = new Map();
+const toMin = t => { const [h, m] = String(t).split(':').map(Number); return h * 60 + (m || 0) };
+const mHM = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+const span = p => { const a = toMin(p.start_time); return [a, p.end_time ? toMin(p.end_time) : Math.min(a + 90, 1440)] };
+const osoby = n => n === 1 ? 'osoba' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? 'osoby' : 'osób';
+const sameGym = (a, b) => !!(a && b && norm(a) === norm(b));
+const RM = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+let wkStart = monday(new Date()), selDay = K.key(new Date()), plans = [], plEdit = null, plKind = '', plUrls = new Map();
 
 function renderKinds() {
   $('pl-kinds').innerHTML = KINDS.map(k => `<button type="button" role="radio" aria-checked="${k === plKind}">${k}</button>`).join('');
 }
-$('pl-kinds').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; plKind = b.textContent; $('pl-kind-x').value = ''; renderKinds() });
+$('pl-kinds').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; plKind = b.textContent; $('pl-kind-x').value = ''; $('pl-msg').textContent = ''; renderKinds() });
 $('pl-kind-x').addEventListener('input', () => { if ($('pl-kind-x').value.trim() && plKind) { plKind = ''; renderKinds() } });
 
 function planGate() {
@@ -391,43 +396,92 @@ function planGate() {
   $('pl-ui').hidden = !ok;
   $('pl-off').textContent = !configured ? 'Kalendarz ekipy zadziała, gdy ekipa zostanie podłączona (baza Supabase).' : ok ? '' : 'Zaloguj się, żeby zobaczyć kalendarz ekipy.';
 }
+// Moje przedziały vs cudze: wspólny czas
+function overlapsFor(day) {
+  const list = plans.filter(p => p.day === day), mine = list.filter(p => p.user_id === user.id), out = [];
+  for (const o of list) {
+    if (o.user_id === user.id) continue;
+    const [a2, b2] = span(o);
+    for (const m of mine) {
+      const [a1, b1] = span(m), s = Math.max(a1, a2), e = Math.min(b1, b2);
+      if (e - s >= 15) out.push({ o, m, s, e, gym: sameGym(o.gym, m.gym), kind: norm(o.kind) === norm(m.kind) });
+    }
+  }
+  return out;
+}
 function renderWeek() {
   const f = d => d.toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' }), today = K.key(new Date());
   const cur = K.key(wkStart) === K.key(monday(new Date()));
   $('pl-range').textContent = (cur ? 'Ten tydzień · ' : '') + f(wkStart) + ' – ' + f(addDays(wkStart, 6));
   $('pl-days').innerHTML = [...Array(7)].map((_, i) => {
-    const d = addDays(wkStart, i), k = K.key(d), n = plans.filter(p => p.day === k).length;
-    return `<button type="button" data-d="${k}" class="${k === today ? 'today' : ''}" aria-label="${esc(d.toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' }))}: ${n} ${treningi(n)}">${d.toLocaleDateString('pl-PL', { weekday: 'short' })}<b>${d.getDate()}</b><i>${n || ''}</i></button>`;
+    const d = addDays(wkStart, i), k = K.key(d), l = plans.filter(p => p.day === k);
+    const people = new Set(l.map(p => p.user_id)).size, match = user && overlapsFor(k).length > 0;
+    return `<button type="button" data-d="${k}" class="${k === today ? 'today' : ''}${k === selDay ? ' sel' : ''}${match ? ' match' : ''}" aria-pressed="${k === selDay}" aria-label="${esc(d.toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' }))}: ${people} ${osoby(people)}${match ? ', ktoś pokrywa się z Tobą' : ''}">${d.toLocaleDateString('pl-PL', { weekday: 'short' })}<b>${d.getDate()}</b><i>${people || ''}</i></button>`;
   }).join('');
 }
-function planItem(p) {
+function planItem(p, ov) {
   const o = who(p.user_id), joins = (p.plan_joins || []).map(j => j.user_id);
   const mine = p.user_id === user.id, joined = joins.includes(user.id);
   const meta = [p.gym, p.note].filter(Boolean).map(esc).join(' · ');
-  return `<div class="pl-it"><div class="pl-time">${hm(p.start_time)}${p.end_time ? `<small>do ${hm(p.end_time)}</small>` : ''}</div>
-    <div class="pl-b"><button type="button" class="pl-who" data-prof="${esc(p.user_id)}">${avatar(o, plUrls.get(o.avatar_path))}${esc(fullName(o))}</button>
+  const my = ov.filter(x => x.o.id === p.id);
+  return `<div class="pl-it${mine ? ' mine' : ''}"><div class="pl-time">${hm(p.start_time)}<small>do ${p.end_time ? hm(p.end_time) : '?'}</small></div>
+    <div class="pl-b"><button type="button" class="pl-who" data-prof="${esc(p.user_id)}">${avatar(o, plUrls.get(o.avatar_path))}${esc(mine ? 'Ty' : fullName(o))}</button>
     <span class="kind">${esc(p.kind)}</span>
     ${meta ? `<div class="pl-meta">${meta}</div>` : ''}
-    ${joins.length ? `<div class="pl-join">${joins.map(id => { const q = who(id); return avatar(q, plUrls.get(q.avatar_path)) }).join('')}<span style="margin-left:8px">Dołącza: ${joins.map(id => esc(who(id).first_name || '?')).join(', ')}</span></div>` : ''}
+    ${my.length ? `<div class="ov-tag">Pokrywa się z Tobą: ${my.map(x => mHM(x.s) + '–' + mHM(x.e) + (x.gym ? ' · ta sama siłownia' : '')).map(esc).join(', ')}</div>` : ''}
+    ${joins.length ? `<div class="pl-join">${joins.map(id => { const q = who(id); return avatar(q, plUrls.get(q.avatar_path)) }).join('')}<span style="margin-left:8px">Idzie z: ${joins.map(id => esc(who(id).first_name || '?')).join(', ')}</span></div>` : ''}
     <div class="pl-act">${mine ? `<button type="button" data-ed="${esc(p.id)}">Edytuj</button><button type="button" data-rm="${esc(p.id)}">Usuń</button>`
       : joined ? `<button type="button" data-lv="${esc(p.id)}">Rezygnuję</button>` : `<button type="button" class="go" data-jn="${esc(p.id)}">Dołączam</button>`}</div></div></div>`;
 }
+function timeline(list) {
+  if (!list.length) return '';
+  const mine = list.filter(p => p.user_id === user.id).map(span);
+  let lo = Math.min(...list.map(p => span(p)[0])), hi = Math.max(...list.map(p => span(p)[1]));
+  lo = Math.floor(lo / 60) * 60; hi = Math.ceil(hi / 60) * 60;
+  if (hi - lo < 360) { const c = (lo + hi) / 2; lo = Math.max(0, Math.floor((c - 180) / 60) * 60); hi = Math.min(1440, lo + 360) }
+  const pct = m => ((m - lo) / (hi - lo) * 100).toFixed(2) + '%', w = (a, b) => ((b - a) / (hi - lo) * 100).toFixed(2) + '%';
+  const step = hi - lo > 720 ? 180 : 120, ticks = [];
+  for (let t = lo; t <= hi; t += step) ticks.push(`<span style="left:${pct(t)}">${t / 60}</span>`);
+  const bands = mine.map(([a, b]) => `<i class="tl-band" style="left:${pct(a)};width:${w(a, b)}"></i>`).join('');
+  const rows = list.slice().sort((x, y) => (y.user_id === user.id) - (x.user_id === user.id) || span(x)[0] - span(y)[0]).map(p => {
+    const [a, b] = span(p), o = who(p.user_id), isMe = p.user_id === user.id;
+    const ov = isMe ? '' : mine.map(([m1, m2]) => { const s = Math.max(a, m1), e = Math.min(b, m2); return e - s >= 15 ? `<i class="tl-ov" style="left:${pct(s)};width:${w(s, e)}"></i>` : '' }).join('');
+    return `<div class="tl-row"><button type="button" class="tl-who" data-prof="${esc(p.user_id)}">${avatar(o, plUrls.get(o.avatar_path), 'sm')}<span><b>${esc(isMe ? 'Ty' : o.first_name || '?')}</b><small>${hm(p.start_time)}–${mHM(b)}</small></span></button>
+      <div class="tl-track">${bands}<i class="tl-bar${isMe ? ' me' : ''}" style="left:${pct(a)};width:${w(a, b)}"></i>${ov}</div></div>`;
+  }).join('');
+  return `<div class="tl" role="img" aria-label="Oś czasu: kto kiedy może trenować">${rows}<div class="tl-row tl-axis"><span></span><div class="tl-track">${ticks.join('')}</div></div></div>`;
+}
 function renderPlans() {
   renderWeek();
-  const html = [...Array(7)].map((_, i) => {
-    const k = K.key(addDays(wkStart, i)), l = plans.filter(p => p.day === k);
-    if (!l.length) return '';
-    return `<div class="pl-day" id="pd-${k}"><h3>${esc(capF(K.parse(k).toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' })))}<span>${l.length} ${treningi(l.length)}</span></h3>${l.map(planItem).join('')}</div>`;
-  }).join('');
-  $('pl-list').innerHTML = html || '<p class="empty">Nikt jeszcze nie wpisał treningu na ten tydzień. Wpisz swój jako pierwszy.</p>';
+  const day = selDay, list = plans.filter(p => p.day === day), mine = list.filter(p => p.user_id === user.id), ov = overlapsFor(day);
+  const title = capF(K.parse(day).toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' }));
+  let match;
+  if (!mine.length) match = `<div class="mt card"><p class="mt-h">Z kim możesz iść?</p><p class="note" style="margin:4px 0 10px">Dodaj, kiedy możesz trenować tego dnia, a pokażę, z kim pokrywa się Twój czas.</p><button type="button" class="pl-add" data-addday="${day}">+ Dodaj swój przedział</button></div>`;
+  else if (!ov.length) match = `<div class="mt card"><p class="mt-h">Z kim możesz iść?</p><p class="note" style="margin:4px 0 0">Na razie nikt nie ma czasu w Twoich godzinach. Daj znać ekipie albo dodaj inny przedział.</p></div>`;
+  else {
+    const byP = new Map();
+    ov.forEach(x => { const k = x.o.user_id; if (!byP.has(k)) byP.set(k, []); byP.get(k).push(x) });
+    const people = [...byP.entries()].map(([id, l]) => ({ id, l: l.sort((a, b) => b.gym - a.gym || (b.e - b.s) - (a.e - a.s)) }))
+      .sort((a, b) => b.l[0].gym - a.l[0].gym || (b.l[0].e - b.l[0].s) - (a.l[0].e - a.l[0].s));
+    match = `<div class="mt card"><p class="mt-h">Możesz iść z:</p>${people.map(({ id, l }) => {
+      const o = who(id), x = l[0];
+      const tags = [x.gym ? `<b class="t-ok">ta sama siłownia</b>` : x.o.gym ? `<span>${esc(x.o.gym)}</span>` : '', x.kind ? `<b class="t-ok">też ${esc(x.o.kind)}</b>` : `<span>${esc(x.o.kind)}</span>`].filter(Boolean).join('');
+      return `<div class="mt-it"><button type="button" class="pl-who" data-prof="${esc(id)}">${avatar(o, plUrls.get(o.avatar_path))}</button><div class="mt-b"><b>${esc(fullName(o))}</b><span class="mt-t">${l.map(y => mHM(y.s) + '–' + mHM(y.e)).join(', ')} razem</span><span class="mt-tags">${tags}</span></div></div>`;
+    }).join('')}</div>`;
+  }
+  $('pl-list').innerHTML = `<div class="pl-dh"><h3>${esc(title)}<span>${list.length ? new Set(list.map(p => p.user_id)).size + ' ' + osoby(new Set(list.map(p => p.user_id)).size) : ''}</span></h3></div>
+    ${match}
+    ${list.length ? `<p class="lbl2" style="margin:18px 0 6px">Oś czasu · pomarańczowe = wspólny czas z Tobą</p>${timeline(list)}` : '<p class="empty">Nikt jeszcze nie wpisał czasu na ten dzień.</p>'}
+    ${list.length ? '<div class="pl-day">' + list.slice().sort((a, b) => span(a)[0] - span(b)[0]).map(p => planItem(p, ov)).join('') + '</div>' : ''}`;
 }
 async function loadPlans() {
   planGate();
   if (!(configured && user && me)) return;
+  const from = K.key(wkStart), to = K.key(addDays(wkStart, 6));
+  if (selDay < from || selDay > to) { const t = K.key(new Date()); selDay = t >= from && t <= to ? t : from }
   renderWeek();
   if (!plans.length) $('pl-list').innerHTML = '<p class="empty">Ładuję kalendarz…</p>';
   try {
-    const from = K.key(wkStart), to = K.key(addDays(wkStart, 6));
     const [pl, pr] = await Promise.all([
       sb.from('plans').select('id,user_id,day,start_time,end_time,kind,gym,note,plan_joins(user_id)').gte('day', from).lte('day', to).order('day').order('start_time'),
       sb.from('profiles').select('*')
@@ -442,52 +496,63 @@ async function loadPlans() {
     renderPlans();
   } catch (e) { $('pl-list').innerHTML = `<p class="empty">${esc(errText(e))}</p>` }
 }
+// formularz: kilka przedziałów naraz
+function slotRow(a, b) {
+  return `<div class="slot"><input type="time" class="s-from" step="900" required value="${a}" aria-label="Od"><span>–</span><input type="time" class="s-to" step="900" required value="${b}" aria-label="Do"><button type="button" class="x s-rm" aria-label="Usuń przedział">×</button></div>`;
+}
+function syncSlots() { const n = $('pl-slots').children.length; $('pl-slots').querySelectorAll('.s-rm').forEach(b => b.hidden = n < 2); $('pl-addslot').hidden = !!plEdit }
+$('pl-addslot').onclick = () => {
+  const last = [...$('pl-slots').querySelectorAll('.s-to')].pop(), st = last && last.value ? Math.min(toMin(last.value) + 60, 1380) : 1080;
+  $('pl-slots').insertAdjacentHTML('beforeend', slotRow(mHM(st), mHM(Math.min(st + 120, 1439))));
+  syncSlots();
+};
+$('pl-slots').addEventListener('click', e => { const b = e.target.closest('.s-rm'); if (b) { b.parentElement.remove(); syncSlots() } });
 function openPlanForm(p, day) {
   plEdit = p ? p.id : null;
   $('pl-f').hidden = false; $('pl-add').hidden = true;
-  $('pl-ft').textContent = p ? 'Zmień swój trening' : 'Kiedy trenujesz?';
-  const today = K.key(new Date()), from = K.key(wkStart), to = K.key(addDays(wkStart, 6));
-  $('pl-day').value = p ? p.day : day || (today >= from && today <= to ? today : from);
-  $('pl-from').value = p ? hm(p.start_time) : '18:00';
-  $('pl-to').value = p ? hm(p.end_time) : '19:30';
+  $('pl-ft').textContent = p ? 'Zmień swój przedział' : 'Kiedy możesz trenować?';
+  $('pl-day').value = p ? p.day : day || selDay;
+  $('pl-slots').innerHTML = slotRow(p ? hm(p.start_time) : '17:00', p ? (p.end_time ? hm(p.end_time) : mHM(span(p)[1])) : '20:00');
+  syncSlots();
   plKind = p && KINDS.includes(p.kind) ? p.kind : '';
   $('pl-kind-x').value = p && !KINDS.includes(p.kind) ? p.kind : '';
   $('pl-gym').value = p ? p.gym || '' : LS.get('kis-gym') || '';
   $('pl-note').value = p ? p.note || '' : '';
   $('pl-msg').textContent = '';
   renderKinds();
-  $('pl-f').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  $('pl-f').scrollIntoView({ block: 'start', behavior: RM() });
 }
 function closePlanForm() { $('pl-f').hidden = true; $('pl-add').hidden = false; plEdit = null }
 $('pl-add').onclick = () => openPlanForm(null);
 $('pl-cancel').onclick = closePlanForm;
-$('pl-prev').onclick = () => { wkStart = addDays(wkStart, -7); plans = []; loadPlans() };
-$('pl-next').onclick = () => { wkStart = addDays(wkStart, 7); plans = []; loadPlans() };
-$('pl-days').addEventListener('click', e => {
-  const b = e.target.closest('[data-d]'); if (!b) return;
-  const el = $('pd-' + b.dataset.d);
-  if (el) el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  else openPlanForm(null, b.dataset.d);
-});
+$('pl-prev').onclick = () => { wkStart = addDays(wkStart, -7); selDay = K.key(addDays(K.parse(selDay), -7)); plans = []; loadPlans() };
+$('pl-next').onclick = () => { wkStart = addDays(wkStart, 7); selDay = K.key(addDays(K.parse(selDay), 7)); plans = []; loadPlans() };
+$('pl-days').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; selDay = b.dataset.d; closePlanForm(); renderPlans() });
 $('pl-f').addEventListener('submit', async e => {
   e.preventDefault();
-  const kind = clean($('pl-kind-x').value) || plKind, msg = $('pl-msg'), st = $('pl-from').value, en = $('pl-to').value || null;
+  const kind = clean($('pl-kind-x').value) || plKind, msg = $('pl-msg');
   if (!kind) { msg.textContent = 'Wybierz, jaki trening.'; return }
-  if (en && en <= st) { msg.textContent = 'Godzina „do” musi być później niż „od”.'; return }
-  const row = { day: $('pl-day').value, start_time: st, end_time: en, kind: kind.slice(0, 30), gym: clean($('pl-gym').value) || null, note: $('pl-note').value.trim() || null };
+  const slots = [...$('pl-slots').children].map(r => [r.querySelector('.s-from').value, r.querySelector('.s-to').value]);
+  if (slots.some(([a, b]) => !a || !b)) { msg.textContent = 'Uzupełnij godziny „od” i „do”.'; return }
+  if (slots.some(([a, b]) => toMin(b) <= toMin(a))) { msg.textContent = 'Godzina „do” musi być później niż „od”.'; return }
+  const srt = slots.map(([a, b]) => [toMin(a), toMin(b)]).sort((x, y) => x[0] - y[0]);
+  if (srt.some((x, i) => i && x[0] < srt[i - 1][1])) { msg.textContent = 'Przedziały nachodzą na siebie. Połącz je w jeden.'; return }
+  const base = { day: $('pl-day').value, kind: kind.slice(0, 30), gym: clean($('pl-gym').value) || null, note: $('pl-note').value.trim() || null };
+  const rows = slots.map(([a, b]) => ({ ...base, start_time: a, end_time: b }));
   $('pl-save').disabled = true; msg.textContent = 'Zapisuję…';
   try {
-    const r = plEdit ? await sb.from('plans').update(row).eq('id', plEdit) : await sb.from('plans').insert(row);
+    const r = plEdit ? await sb.from('plans').update(rows[0]).eq('id', plEdit) : await sb.from('plans').insert(rows);
     if (r.error) throw r.error;
-    if (row.gym) LS.set('kis-gym', row.gym);
-    wkStart = monday(K.parse(row.day));
+    if (base.gym) { LS.set('kis-gym', base.gym); addKnownGyms([base.gym]) }
+    wkStart = monday(K.parse(base.day)); selDay = base.day;
     closePlanForm(); await loadPlans();
-    const el = $('pd-' + row.day); if (el) el.scrollIntoView({ block: 'start' });
+    $('pl-list').scrollIntoView({ block: 'start', behavior: RM() });
   } catch (err) { msg.textContent = errText(err) }
   $('pl-save').disabled = false;
 });
 $('pl-list').addEventListener('click', async e => {
-  const b = e.target.closest('button'); if (!b) return;
+  const b = e.target.closest('button'); if (!b || b.dataset.prof) return;
+  if (b.dataset.addday) { openPlanForm(null, b.dataset.addday); return }
   if (b.dataset.ed) { openPlanForm(plans.find(p => p.id === b.dataset.ed)); return }
   if (b.dataset.rm && b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Na pewno usunąć?'; return }
   b.disabled = true;
