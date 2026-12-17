@@ -5,7 +5,13 @@ const FIXED = [
   { n: 'Skra', a: 'Warszawa' },
   { n: 'Copacabana', a: 'Warszawa' },
   { n: 'Zdrofit Europlex', a: 'Centrum Europlex, Mokotów' },
-  { n: 'Zdrofit Zawady', a: 'Wilanów, Zawady' }
+  { n: 'Zdrofit Zawady', a: 'Wilanów, Zawady' },
+  { n: 'Zdrofit Total', a: 'Aleja Rzeczypospolitej 14, Wilanów' },
+  { n: 'Zdrofit Nałęczowska', a: 'ul. Nałęczowska' }
+];
+// Poprawki nazw z mapy: [fragment nazwy, fragment adresu] -> nowa nazwa
+const RENAME = [
+  [['zdrofit', 'rzeczypospolitej 14'], 'Zdrofit Total']
 ];
 const KEY = 'kis-gyms-osm', MAX_AGE = 30 * 864e5;
 const Q = `[out:json][timeout:30];
@@ -65,7 +71,13 @@ export function addKnownGyms(names) {
 function all() {
   const list = [...FIXED], seen = new Set(FIXED.map(g => fold(g.n)));
   for (const n of extra) if (!seen.has(fold(n))) { list.push({ n, a: 'dodana przez ekipę' }); seen.add(fold(n)) }
-  for (const g of osm || []) list.push(g);
+  for (const g of osm || []) {
+    const h = fold(g.n + ' ' + g.a), r = RENAME.find(([ws]) => ws.every(w => h.includes(w)));
+    const n = r ? r[1] : g.n;
+    if (seen.has(fold(n))) continue;
+    seen.add(fold(n) + '|' + fold(g.a));
+    list.push(r ? { ...g, n } : g);
+  }
   return list;
 }
 function search(q) {
