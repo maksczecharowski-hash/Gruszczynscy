@@ -3,7 +3,7 @@
 Prosta aplikacja na telefon do liczenia kalorii posiłków i zapisywania serii na siłowni.
 Działa bez internetu i instaluje się z przeglądarki (PWA).
 
-**Aplikacja:** https://maksczecharowski-hash.github.io/gruszczynscy/
+**Aplikacja:** https://maksczecharowski-hash.github.io/Gruszczynscy/
 
 ## Instalacja na telefonie
 - **iPhone (Safari):** Udostępnij → „Do ekranu początkowego”.
