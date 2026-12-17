@@ -65,6 +65,10 @@ Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'Tylko POST' }, 405);
   try {
+    // tylko zalogowani użytkownicy aplikacji (działa też przy wyłączonym „Verify JWT”)
+    const auth = req.headers.get('Authorization') || '', apikey = req.headers.get('apikey') || Deno.env.get('SUPABASE_ANON_KEY') || '';
+    const me = await fetch(`${Deno.env.get('SUPABASE_URL')}/auth/v1/user`, { headers: { Authorization: auth, apikey } });
+    if (!me.ok) return json({ error: 'Nie zalogowano.' }, 401);
     const key = Deno.env.get('GEMINI_API_KEY');
     if (!key) return json({ error: 'Brak sekretu GEMINI_API_KEY w Supabase.' }, 500);
     const { image, mime, text } = await req.json();
