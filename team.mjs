@@ -192,7 +192,7 @@ async function afterAuth() {
   } catch { me = cached }
   if (!complete(me)) { renderProfileForm(true); return }
   profiles.set(me.id, me);
-  hideGate(); renderBar(); renderMeBtn(); aiVisible(); checkNewBadges(); renderPub(); planGate(); loaded = false; loadGyms(); loadMyWorkouts();
+  hideGate(); renderBar(); renderMeBtn(); aiVisible(); checkNewBadges(); syncNow(); renderPub(); planGate(); loaded = false; loadGyms(); loadMyWorkouts();
   sb.from('workouts').select('gym').not('gym', 'is', null).limit(500).then(r => r.data && addKnownGyms(r.data.filter(x => x.gym).map(x => x.gym.trim())));
   if (view === 'ekipa') loadFeed();
   if (view === 'plan') loadPlans();
@@ -755,10 +755,75 @@ $('ai-text-btn').onclick = () => {
   askAI({ text: t });
 };
 
+// ---------- automatyczna kopia w chmurze (prywatna, tylko właściciel) ----------
+const EMPTY = () => ({ meals: [], sets: [], cfg: {}, del: {} });
+const ts = x => +(x && (x.u || x.t)) || 0;
+function mergeData(a, b) {
+  const del = { ...(a.del || {}) };
+  for (const [k, v] of Object.entries(b.del || {})) del[k] = Math.max(del[k] || 0, +v || 0);
+  const pick = (x, y) => {
+    const m = new Map();
+    for (const it of [...(x || []), ...(y || [])]) { if (!it || !it.id) continue; const o = m.get(it.id); if (!o || ts(it) > ts(o)) m.set(it.id, it) }
+    return [...m.values()].filter(it => !(del[it.id] && del[it.id] >= ts(it)));
+  };
+  const old = Date.now() - 180 * 864e5;
+  for (const k in del) if (del[k] < old) delete del[k];
+  const ca = a.cfg || {}, cb = b.cfg || {};
+  return { meals: pick(a.meals, b.meals), sets: pick(a.sets, b.sets), cfg: (+cb.u || 0) > (+ca.u || 0) ? cb : (Object.keys(ca).length ? ca : cb), del };
+}
+const byId = (x, y) => String(x.id).localeCompare(String(y.id));
+const canon = d => JSON.stringify([[...(d.meals || [])].sort(byId), [...(d.sets || [])].sort(byId), d.cfg || {}, Object.entries(d.del || {}).sort()]);
+let syncing = false, syncAgain = false, syncTimer = null, syncErr = '', lastPull = 0;
+function showSyncState() {
+  const el = $('sync-st'); if (!el) return;
+  if (!(configured && user && me)) { el.textContent = configured ? 'Zaloguj się, a kopia w chmurze będzie robić się sama.' : ''; return }
+  const at = +LS.get('kis-sync-at') || 0;
+  el.textContent = syncErr ? 'Kopia w chmurze: ' + syncErr
+    : LS.get('kis-dirty') === '1' ? 'Kopia w chmurze: zapisuję… (bez internetu poczeka)'
+    : at ? 'Kopia w chmurze: włączona · zapisano ' + new Date(at).toLocaleString('pl-PL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+    : 'Kopia w chmurze: włączona';
+}
+async function syncNow() {
+  if (!(configured && user && me && sb)) return;
+  if (syncing) { syncAgain = true; return }
+  syncing = true; lastPull = Date.now();
+  try {
+    const owner = LS.get('kis-owner');
+    let local = K.exportData();
+    if (owner && owner !== user.id) { LS.set('kis-stash-' + owner, JSON.stringify(local)); local = EMPTY() } // dane innej osoby z tego telefonu
+    const stash = LS.get('kis-stash-' + user.id);
+    if (stash) { try { local = mergeData(local, JSON.parse(stash)) } catch {} }
+    const r = await sb.from('private_data').select('data').eq('user_id', user.id).maybeSingle();
+    if (r.error) throw r.error;
+    const remote = (r.data && r.data.data) || EMPTY(), merged = mergeData(local, remote);
+    if (owner !== user.id || canon(merged) !== canon(K.exportData())) K.importData(merged);
+    LS.set('kis-owner', user.id);
+    if (!r.data || canon(merged) !== canon(remote)) {
+      const u = await sb.from('private_data').upsert({ user_id: user.id, data: merged, updated_at: new Date().toISOString() });
+      if (u.error) throw u.error;
+    }
+    if (stash) LS.set('kis-stash-' + user.id, null);
+    LS.set('kis-dirty', '0'); LS.set('kis-sync-at', String(Date.now())); syncErr = '';
+  } catch (e) {
+    LS.set('kis-dirty', '1');
+    const m = String(e && e.message || e);
+    syncErr = /private_data|relation|schema cache/i.test(m) ? 'nie działa, bo w bazie brakuje tabeli (wklej SQL z czatu).' : /fetch|network|load failed/i.test(m) ? 'czeka na internet…' : 'błąd: ' + m;
+  }
+  syncing = false; showSyncState();
+  if (syncAgain) { syncAgain = false; syncNow() }
+}
+addEventListener('kis-change', () => {
+  if (!(configured && user && me)) return;
+  LS.set('kis-dirty', '1'); syncErr = ''; showSyncState();
+  clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, 2500);
+});
+addEventListener('online', () => { if (LS.get('kis-dirty') === '1') syncNow() });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - lastPull > 30000) syncNow() });
+
 // ---------- start ----------
 let busy = false; // trwa zakładanie konta: profil zapisuje formularz, nie zdarzenie logowania
 async function start() {
-  renderBar(); renderPub(); planGate(); renderHist();
+  renderBar(); renderPub(); planGate(); renderHist(); showSyncState();
   if (!configured) return;
   showGate('<div class="g-card"><p class="note">Ładowanie…</p></div>');
   const { createClient } = await import('./supabase.mjs');
@@ -771,7 +836,7 @@ async function start() {
     if (!user && !was && ev !== 'INITIAL_SESSION') return; // np. nieudane logowanie: formularz zostaje z komunikatem
     setTimeout(() => {
       if (user) afterAuth();
-      else { mode = 'login'; me = null; myAvatar = ''; myW = null; renderHist(); closeSheet(); renderMeBtn(); aiVisible(); LS.set('kis-me', null); renderBar(); renderPub(); $('team-feed').innerHTML = ''; $('team-top').innerHTML = ''; plans = []; $('pl-list').innerHTML = ''; planGate(); renderLogin() }
+      else { mode = 'login'; me = null; myAvatar = ''; myW = null; renderHist(); closeSheet(); renderMeBtn(); aiVisible(); syncErr = ''; showSyncState(); LS.set('kis-me', null); renderBar(); renderPub(); $('team-feed').innerHTML = ''; $('team-top').innerHTML = ''; plans = []; $('pl-list').innerHTML = ''; planGate(); renderLogin() }
     }, 0);
   });
 }

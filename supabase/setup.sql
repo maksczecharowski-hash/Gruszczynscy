@@ -130,3 +130,16 @@ alter table public.workouts add column if not exists duration_min int check (dur
 alter table public.profiles add column if not exists weight_kg numeric(5,1) check (weight_kg between 30 and 300);
 alter table public.profiles add column if not exists height_cm int check (height_cm between 100 and 250);
 alter table public.profiles add column if not exists body_updated_at timestamptz;
+
+-- Automatyczna kopia w chmurze: prywatne dane (posiłki, serie, cele) — widzi je tylko właściciel
+create table if not exists public.private_data (
+  user_id uuid primary key default auth.uid() references auth.users on delete cascade,
+  data jsonb not null,
+  updated_at timestamptz not null default now()
+);
+alter table public.private_data enable row level security;
+drop policy if exists "tylko swoje dane" on public.private_data;
+create policy "tylko swoje dane" on public.private_data for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+grant select, insert, update, delete on public.private_data to authenticated;
+revoke all on public.private_data from anon;

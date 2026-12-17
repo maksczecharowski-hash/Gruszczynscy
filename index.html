@@ -76,6 +76,8 @@ button.post-h:disabled{cursor:default}
 .bd.off .md{filter:grayscale(1);opacity:.35;border-style:dashed}
 .bd.off b{color:var(--mute)}
 .new-bd{margin:6px 0 0;flex:1 1 100%;font-weight:600;color:#1a1a1a;background:linear-gradient(90deg,#ffd166,#ff8a6b);border-radius:10px;padding:10px 12px}
+.sync-st{margin:12px 0 0;font-weight:600;font-size:15px}
+.sync-st:empty{display:none}
 .ai-row{flex:1 1 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .ai-row[hidden]{display:none}
 .ai-row button{min-height:48px;border-radius:12px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);font-weight:600;font-size:15px;padding:4px 8px;line-height:1.2}
@@ -425,7 +427,8 @@ body.locked{overflow:hidden}
  </details>
  <details class="card">
   <summary>Kopia zapasowa</summary>
-  <p class="note" style="margin-top:14px">Wszystkie wpisy są zapisane tylko w tym telefonie. Co jakiś czas zrób kopię — przyda się przy zmianie telefonu albo czyszczeniu przeglądarki.</p>
+  <p id="sync-st" class="sync-st"></p>
+  <p class="note" style="margin-top:10px">Gdy jesteś zalogowany, posiłki, serie i cele zapisują się same na Twoim koncie (widzisz je tylko Ty) i wracają po zalogowaniu na innym telefonie. Możesz też zapisać kopię do pliku:</p>
   <div class="bk"><button id="exp" type="button">Zapisz kopię (plik)</button><label class="btn" for="imp">Wczytaj kopię</label><input id="imp" type="file" accept="application/json,.json"></div>
   <p id="bk-msg" class="note" style="margin-top:8px"></p>
  </details>
@@ -460,11 +463,11 @@ const TYPES=['Śniadanie','Drugie śniadanie','Obiad','Przekąska','Kolacja'];
 
 let day=key(new Date()),editing=null,db=null,base=null;
 const pending=[];
-const S={meals:new Map(),sets:new Map(),cfg:{goal:2500,prot:140,carb:0,fat:0}};
+const S={meals:new Map(),sets:new Map(),cfg:{goal:2500,prot:140,carb:0,fat:0},del:{}};
 
 const LS='kalorie-serie-v1';
-try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){(j.meals||[]).forEach(m=>S.meals.set(m.id,m));(j.sets||[]).forEach(s=>S.sets.set(s.id,s));if(j.cfg)Object.assign(S.cfg,j.cfg)}}catch(e){}
-const cache=()=>{try{localStorage.setItem(LS,JSON.stringify({meals:[...S.meals.values()],sets:[...S.sets.values()],cfg:S.cfg}))}catch(e){}};
+try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){(j.meals||[]).forEach(m=>S.meals.set(m.id,m));(j.sets||[]).forEach(s=>S.sets.set(s.id,s));if(j.cfg)Object.assign(S.cfg,j.cfg);if(j.del)S.del=j.del}}catch(e){}
+const cache=silent=>{try{localStorage.setItem(LS,JSON.stringify({meals:[...S.meals.values()],sets:[...S.sets.values()],cfg:S.cfg,del:S.del}))}catch(e){}if(!silent)dispatchEvent(new Event('kis-change'))};
 const status=t=>{$('status').textContent=t};
 
 const path=(k,id)=>k==='cfg'?base+'/settings':base+'/lists/'+k+'/'+id;
@@ -473,9 +476,9 @@ function exec(op){
  const ref=db.doc(path(op.k,op.id));
  Promise.resolve(op.del?ref.delete():ref.set(op.v)).catch(e=>status('Nie udało się zapisać: '+(e&&e.message||e)));
 }
-function put(k,v){S[k].set(v.id,v);cache();render();exec({k,id:v.id,v})}
-function del(k,id){const old=S[k].get(id);if(!old)return;S[k].delete(id);cache();render();exec({k,id,del:1});toast('Usunięto',()=>put(k,old))}
-function saveCfg(){cache();render();exec({k:'cfg',v:{...S.cfg}})}
+function put(k,v){v={...v,u:Date.now()};S[k].set(v.id,v);cache();render();exec({k,id:v.id,v})}
+function del(k,id){const old=S[k].get(id);if(!old)return;S[k].delete(id);S.del[id]=Date.now();cache();render();exec({k,id,del:1});toast('Usunięto',()=>put(k,old))}
+function saveCfg(){S.cfg.u=Date.now();cache();render();exec({k:'cfg',v:{...S.cfg}})}
 
 let tt;
 function toast(t,undo){$('toast-t').textContent=t;$('toast').hidden=false;$('toast-u').onclick=()=>{undo();$('toast').hidden=true};clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,5000)}
@@ -599,7 +602,7 @@ $('next').onclick=()=>{day=shift(day,1);render()};
 $('today').onclick=()=>{day=key(new Date());render()};
 
 function route(){const v={'#trening':'trening','#ekipa':'ekipa','#plan':'plan'}[location.hash]||'posilki';['posilki','trening','ekipa','plan'].forEach(x=>{$('v-'+x).hidden=x!==v;$('t-'+x).classList.toggle('on',x===v)});$('wk').hidden=v!=='posilki';dispatchEvent(new CustomEvent('kis-view',{detail:v}))}
-window.KIS={key,allSets:()=>[...S.sets.values()],goto:d=>{day=d;render();scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})},day:()=>day,sets:()=>[...S.sets.values()].filter(s=>s.date===day).sort((a,b)=>a.t-b.t),esc,f1,fmt,parse};
+window.KIS={key,exportData:()=>({meals:[...S.meals.values()],sets:[...S.sets.values()],cfg:{...S.cfg},del:{...S.del}}),importData:d=>{S.meals=new Map((d.meals||[]).map(m=>[m.id,m]));S.sets=new Map((d.sets||[]).map(x=>[x.id,x]));S.cfg=Object.assign({goal:2500,prot:140,carb:0,fat:0},d.cfg||{});S.del=d.del||{};cache(true);fillCfg();render()},allSets:()=>[...S.sets.values()],goto:d=>{day=d;render();scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})},day:()=>day,sets:()=>[...S.sets.values()].filter(s=>s.date===day).sort((a,b)=>a.t-b.t),esc,f1,fmt,parse};
 addEventListener('hashchange',route);route();
 fillCfg();render();
 
