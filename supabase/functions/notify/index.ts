@@ -12,8 +12,12 @@ const CORS = {
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
 function admin() {
-  const url = Deno.env.get('SUPABASE_URL'), key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-  if (!url || !key) throw new Error('Brak SUPABASE_SERVICE_ROLE_KEY w funkcji.');
+  const url = Deno.env.get('SUPABASE_URL');
+  let key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+  if (!key) { // nowe klucze: SUPABASE_SECRET_KEYS = {"nazwa": "sb_secret_..."}
+    try { const o = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}'); key = String(o.default || Object.values(o)[0] || '') } catch { /* brak */ }
+  }
+  if (!url || !key) throw new Error('Funkcja nie ma dostępu do klucza serwisowego Supabase.');
   return createClient(url, key, { auth: { persistSession: false } });
 }
 
