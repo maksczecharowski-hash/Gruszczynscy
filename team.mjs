@@ -941,7 +941,11 @@ async function enablePush() {
   if (perm !== 'granted') throw new Error('Nie zezwolono na powiadomienia. Możesz to zmienić w Ustawieniach telefonu → Powiadomienia.');
   const reg = await navigator.serviceWorker.ready;
   const { data, error } = await sb.functions.invoke('notify', { method: 'GET' });
-  if (error || !data || !data.publicKey) throw new Error('Powiadomienia nie są jeszcze włączone na serwerze (brak funkcji notify w Supabase).');
+  if (error || !data || !data.publicKey) {
+    let why = (data && data.error) || (error && error.message) || 'brak klucza', st = error && error.context && error.context.status;
+    try { const j = await error.context.json(); if (j) why = j.error || j.message || JSON.stringify(j) } catch {}
+    throw new Error(st === 404 ? 'Na serwerze nie ma funkcji „notify” (sprawdź nazwę funkcji w Supabase).' : `Serwer powiadomień zgłosił błąd${st ? ' ' + st : ''}: ${why}`);
+  }
   let sub = await reg.pushManager.getSubscription();
   if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(data.publicKey) });
   const j = sub.toJSON();
