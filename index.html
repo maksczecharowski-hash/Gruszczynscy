@@ -33,11 +33,14 @@ main.wrap{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 #install .pri{background:var(--acc);border-color:var(--acc);color:#fff}
 .bk{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center}
 .bk input{display:none}
+.bk label.btn{line-height:1.1;justify-content:center;padding-top:0;padding-bottom:0}
 .top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .brand{font:700 20px/1 "Barlow Condensed",sans-serif;letter-spacing:.01em}
 .dnav{display:flex;align-items:center;gap:4px;order:3;flex:1 1 100%}
 .dnav .dlabel{flex:1}
-.me-btn{order:2;margin-left:auto;border:0;background:none;padding:0;border-radius:50%;width:44px;height:44px;flex:none}
+.hdr-r{order:2;margin-left:auto;display:flex;align-items:center;gap:8px}
+.set-btn{width:44px;height:44px;border-radius:50%;border:0;background:rgb(255 255 255/.12);color:#fff;display:grid;place-items:center;flex:none}
+.me-btn{border:0;background:none;padding:0;border-radius:50%;width:44px;height:44px;flex:none}
 .me-btn .ava{width:44px;height:44px;border:2px solid #fff;background:#1d1d1f}
 .me-btn[hidden]{display:none}
 #sheet{position:fixed;inset:0;z-index:15;background:rgb(0 0 0/.45);display:flex;justify-content:flex-end}
@@ -108,9 +111,8 @@ button.post-h:disabled{cursor:default}
 .tm-s{font-size:13px;color:var(--mute)}
 .tm .btns button{flex:1;min-height:48px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600}
 .tm .btns .pri{background:var(--acc);border-color:var(--acc);color:#fff}
-.tm-pill{order:2;margin-left:auto;min-height:36px;padding:0 12px;border:0;border-radius:999px;background:var(--acc);color:#fff;font:700 18px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.tm-pill{min-height:36px;padding:0 12px;border:0;border-radius:999px;background:var(--acc);color:#fff;font:700 18px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
 .tm-pill[hidden]{display:none}
-.tm-pill:not([hidden])+.me-btn{margin-left:8px}
 .ai-row{flex:1 1 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .ai-row[hidden]{display:none}
 .ai-row button{min-height:48px;border-radius:12px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);font-weight:600;font-size:15px;padding:4px 8px;line-height:1.2}
@@ -159,8 +161,11 @@ button.post-h:disabled{cursor:default}
 .mac i u{display:block;height:100%;background:var(--acc);border-radius:3px}
 .mac i.ov u{background:#fff}
 .goals-btn{margin-top:10px;min-height:36px;border:0;border-radius:999px;background:rgb(255 255 255/.18);color:#fff;font-weight:600;font-size:14px;padding:0 14px}
-#goals{margin-top:28px}
-#goals+details{margin-top:12px}
+#set-sheet{position:fixed;inset:0;z-index:15;background:rgb(0 0 0/.45);display:flex;justify-content:flex-end}
+#set-sheet[hidden]{display:none}
+.set-h{margin:8px 0 14px;font:700 32px/1.05 "Barlow Condensed",sans-serif}
+.set-sec{margin-bottom:14px}
+.set-sec h3{margin:0 0 4px}
 .calc{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;font-size:15px}
 .calc[hidden]{display:none}
 .calc button{min-height:40px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);padding:0 12px;font-weight:600;font-size:14px}
@@ -354,8 +359,11 @@ body.locked{overflow:hidden}
  <div class="wrap">
   <div class="top">
    <span class="brand">Gruszczyńscy</span>
-   <button id="tm-pill" class="tm-pill" type="button" hidden aria-label="Trwa trening, przejdź do stopera"></button>
-   <button id="me-btn" class="me-btn" type="button" aria-label="Mój profil" hidden></button>
+   <div class="hdr-r">
+    <button id="tm-pill" class="tm-pill" type="button" hidden aria-label="Trwa trening, przejdź do stopera"></button>
+    <button id="set-btn" class="set-btn" type="button" aria-label="Ustawienia: cele i kopia zapasowa"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-1.7-1L15 3.5h-4L10.6 6a7.5 7.5 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 1.7-1l2.4 1 2-3.4zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z" fill="currentColor"/></svg></button>
+    <button id="me-btn" class="me-btn" type="button" aria-label="Mój profil" hidden></button>
+   </div>
    <div class="dnav"><button id="prev" aria-label="Poprzedni dzień">‹</button><button id="today" class="dlabel" title="Wróć do dziś">Dziś</button><button id="next" aria-label="Następny dzień">›</button></div>
   </div>
   <div class="kc">
@@ -452,24 +460,6 @@ body.locked{overflow:hidden}
  <div id="wk"><h2>Ostatnie 7 dni</h2>
  <div id="week"></div></div>
 
- <details class="card" id="goals">
-  <summary>Twoje cele dzienne</summary>
-  <p class="note" style="margin-top:8px">Wpisz, ile chcesz dziennie zjeść. Cele są zapisane w tym telefonie, więc każdy ustawia swoje. Puste pole makro = bez celu.</p>
-  <div class="cfg">
-   <label>Kalorie kcal<input id="cfg-goal" type="number" inputmode="numeric" min="500" max="10000" step="10"></label>
-   <label>Białko g<input id="cfg-prot" type="number" inputmode="numeric" min="0" max="1000" step="1"></label>
-   <label>Węgle g<input id="cfg-carb" type="number" inputmode="numeric" min="0" max="2000" step="1"></label>
-   <label>Tłuszcz g<input id="cfg-fat" type="number" inputmode="numeric" min="0" max="1000" step="1"></label>
-  </div>
-  <div class="calc" id="cfg-calc" hidden><span id="cfg-calc-t"></span><button id="cfg-fix" type="button">Ustaw kalorie na tę wartość</button></div>
- </details>
- <details class="card">
-  <summary>Kopia zapasowa</summary>
-  <p id="sync-st" class="sync-st"></p>
-  <p class="note" style="margin-top:10px">Gdy jesteś zalogowany, posiłki, serie i cele zapisują się same na Twoim koncie (widzisz je tylko Ty) i wracają po zalogowaniu na innym telefonie. Możesz też zapisać kopię do pliku:</p>
-  <div class="bk"><button id="exp" type="button">Zapisz kopię (plik)</button><label class="btn" for="imp">Wczytaj kopię</label><input id="imp" type="file" accept="application/json,.json"></div>
-  <p id="bk-msg" class="note" style="margin-top:8px"></p>
- </details>
  <p id="status" class="note" style="margin-top:14px"></p>
 </main>
 <div id="gate" hidden role="dialog" aria-modal="true" aria-label="Logowanie"></div>
@@ -479,6 +469,26 @@ body.locked{overflow:hidden}
  <label class="scan-alt" for="scan-photo">Nie działa? Zrób zdjęcie kodu</label><input id="scan-photo" type="file" accept="image/*" capture="environment" hidden>
  <form id="scan-f" autocomplete="off"><input id="scan-code" inputmode="numeric" placeholder="albo wpisz numer spod kodu" aria-label="Numer kodu kreskowego"><button>Szukaj</button></form>
  <button id="scan-x" type="button">Zamknij</button>
+</div></div>
+<div id="set-sheet" class="side" hidden role="dialog" aria-modal="true" aria-label="Ustawienia"><div class="sh-in"><button id="set-x" type="button" class="sh-x" aria-label="Zamknij">✕</button><h2 class="set-h">Ustawienia</h2>
+ <section class="card set-sec" id="goals">
+  <h3>Twoje cele dzienne</h3>
+  <p class="note" style="margin-top:8px">Wpisz, ile chcesz dziennie zjeść. Cele są zapisane w tym telefonie, więc każdy ustawia swoje. Puste pole makro = bez celu.</p>
+  <div class="cfg">
+   <label>Kalorie kcal<input id="cfg-goal" type="number" inputmode="numeric" min="500" max="10000" step="10"></label>
+   <label>Białko g<input id="cfg-prot" type="number" inputmode="numeric" min="0" max="1000" step="1"></label>
+   <label>Węgle g<input id="cfg-carb" type="number" inputmode="numeric" min="0" max="2000" step="1"></label>
+   <label>Tłuszcz g<input id="cfg-fat" type="number" inputmode="numeric" min="0" max="1000" step="1"></label>
+  </div>
+  <div class="calc" id="cfg-calc" hidden><span id="cfg-calc-t"></span><button id="cfg-fix" type="button">Ustaw kalorie na tę wartość</button></div>
+ </section>
+ <section class="card set-sec" id="backup">
+  <h3>Kopia zapasowa</h3>
+  <p id="sync-st" class="sync-st"></p>
+  <p class="note" style="margin-top:10px">Gdy jesteś zalogowany, posiłki, serie i cele zapisują się same na Twoim koncie (widzisz je tylko Ty) i wracają po zalogowaniu na innym telefonie. Możesz też zapisać kopię do pliku:</p>
+  <div class="bk"><button id="exp" type="button">Zapisz kopię (plik)</button><label class="btn" for="imp">Wczytaj kopię</label><input id="imp" type="file" accept="application/json,.json"></div>
+  <p id="bk-msg" class="note" style="margin-top:8px"></p>
+ </section>
 </div></div>
 <div id="sheet" hidden role="dialog" aria-modal="true" aria-label="Profil"><div class="sh-in"><button id="sh-x" type="button" class="sh-x" aria-label="Zamknij">✕</button><div id="sh-body"></div></div></div>
 <div id="toast" hidden role="status"><span id="toast-t"></span><button id="toast-u">Cofnij</button></div>
@@ -595,7 +605,11 @@ function fillCfg(){$('cfg-goal').value=S.cfg.goal;['prot','carb','fat'].forEach(
  else{S.cfg[k]=v>0?Math.min(v,2000):0;e.target.value=S.cfg[k]||'';saveCfg()}
  calcNote()}));
 $('cfg-fix').onclick=()=>{S.cfg.goal=+$('cfg-fix').dataset.k;saveCfg();fillCfg()};
-$('goals-btn').onclick=()=>{const d=$('goals');d.open=true;d.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});setTimeout(()=>$('cfg-goal').focus({preventScroll:true}),300)};
+const openSet=focusGoals=>{$('set-sheet').hidden=false;document.body.classList.add('locked');fillCfg();if(focusGoals)setTimeout(()=>$('cfg-goal').focus({preventScroll:true}),250)};
+const closeSet=()=>{$('set-sheet').hidden=true;if($('sheet').hidden&&$('gate').hidden)document.body.classList.remove('locked')};
+$('goals-btn').onclick=()=>openSet(true);$('set-btn').onclick=()=>openSet(false);$('set-x').onclick=closeSet;
+$('set-sheet').addEventListener('click',e=>{if(e.target===$('set-sheet'))closeSet()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('set-sheet').hidden)closeSet()});
 
 function resetMeal(){['m-name','m-kcal','m-p','m-c','m-f'].forEach(i=>$(i).value='');editing=null;$('m-save').textContent='Dodaj posiłek';$('m-cancel').hidden=true}
 $('mf').addEventListener('submit',e=>{
