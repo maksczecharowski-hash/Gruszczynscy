@@ -181,8 +181,9 @@ async function afterAuth() {
   } catch { me = cached }
   if (!complete(me)) { renderProfileForm(true); return }
   profiles.set(me.id, me);
-  hideGate(); renderBar(); renderPub(); loaded = false;
+  hideGate(); renderBar(); renderPub(); planGate(); loaded = false;
   if (view === 'ekipa') loadFeed();
+  if (view === 'plan') loadPlans();
 }
 
 // ---------- pasek „zalogowany jako” ----------
@@ -340,12 +341,141 @@ $('pub-f').addEventListener('submit', async e => {
 });
 
 addEventListener('kis-render', renderPub);
-addEventListener('kis-view', e => { view = e.detail; if (view === 'ekipa' && user && me && !loaded) loadFeed() });
+addEventListener('kis-view', e => { view = e.detail; if (view === 'ekipa' && user && me && !loaded) loadFeed(); if (view === 'plan') loadPlans() });
+
+// ---------- kalendarz treningów ----------
+const KINDS = ['Push', 'Pull', 'Legs', 'Upper', 'Lower', 'Full body', 'Klata', 'Plecy', 'Nogi', 'Barki', 'Ramiona', 'Cardio'];
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x };
+const monday = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x };
+const hm = t => t ? String(t).slice(0, 5) : '';
+const capF = s => s.charAt(0).toUpperCase() + s.slice(1);
+const treningi = n => n === 1 ? 'trening' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? 'treningi' : 'treningów';
+let wkStart = monday(new Date()), plans = [], plEdit = null, plKind = '', plUrls = new Map();
+
+function renderKinds() {
+  $('pl-kinds').innerHTML = KINDS.map(k => `<button type="button" role="radio" aria-checked="${k === plKind}">${k}</button>`).join('');
+}
+$('pl-kinds').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; plKind = b.textContent; $('pl-kind-x').value = ''; renderKinds() });
+$('pl-kind-x').addEventListener('input', () => { if ($('pl-kind-x').value.trim() && plKind) { plKind = ''; renderKinds() } });
+
+function planGate() {
+  const ok = configured && user && me;
+  $('pl-ui').hidden = !ok;
+  $('pl-off').textContent = !configured ? 'Kalendarz ekipy zadziała, gdy ekipa zostanie podłączona (baza Supabase).' : ok ? '' : 'Zaloguj się, żeby zobaczyć kalendarz ekipy.';
+}
+function renderWeek() {
+  const f = d => d.toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' }), today = K.key(new Date());
+  const cur = K.key(wkStart) === K.key(monday(new Date()));
+  $('pl-range').textContent = (cur ? 'Ten tydzień · ' : '') + f(wkStart) + ' – ' + f(addDays(wkStart, 6));
+  $('pl-days').innerHTML = [...Array(7)].map((_, i) => {
+    const d = addDays(wkStart, i), k = K.key(d), n = plans.filter(p => p.day === k).length;
+    return `<button type="button" data-d="${k}" class="${k === today ? 'today' : ''}" aria-label="${esc(d.toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' }))}: ${n} ${treningi(n)}">${d.toLocaleDateString('pl-PL', { weekday: 'short' })}<b>${d.getDate()}</b><i>${n || ''}</i></button>`;
+  }).join('');
+}
+function planItem(p) {
+  const o = who(p.user_id), joins = (p.plan_joins || []).map(j => j.user_id);
+  const mine = p.user_id === user.id, joined = joins.includes(user.id);
+  const meta = [p.gym, p.note].filter(Boolean).map(esc).join(' · ');
+  return `<div class="pl-it"><div class="pl-time">${hm(p.start_time)}${p.end_time ? `<small>do ${hm(p.end_time)}</small>` : ''}</div>
+    <div class="pl-b"><div class="pl-who">${avatar(o, plUrls.get(o.avatar_path))}${esc(fullName(o))}</div>
+    <span class="kind">${esc(p.kind)}</span>
+    ${meta ? `<div class="pl-meta">${meta}</div>` : ''}
+    ${joins.length ? `<div class="pl-join">${joins.map(id => { const q = who(id); return avatar(q, plUrls.get(q.avatar_path)) }).join('')}<span style="margin-left:8px">Dołącza: ${joins.map(id => esc(who(id).first_name || '?')).join(', ')}</span></div>` : ''}
+    <div class="pl-act">${mine ? `<button type="button" data-ed="${esc(p.id)}">Edytuj</button><button type="button" data-rm="${esc(p.id)}">Usuń</button>`
+      : joined ? `<button type="button" data-lv="${esc(p.id)}">Rezygnuję</button>` : `<button type="button" class="go" data-jn="${esc(p.id)}">Dołączam</button>`}</div></div></div>`;
+}
+function renderPlans() {
+  renderWeek();
+  const html = [...Array(7)].map((_, i) => {
+    const k = K.key(addDays(wkStart, i)), l = plans.filter(p => p.day === k);
+    if (!l.length) return '';
+    return `<div class="pl-day" id="pd-${k}"><h3>${esc(capF(K.parse(k).toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' })))}<span>${l.length} ${treningi(l.length)}</span></h3>${l.map(planItem).join('')}</div>`;
+  }).join('');
+  $('pl-list').innerHTML = html || '<p class="empty">Nikt jeszcze nie wpisał treningu na ten tydzień. Wpisz swój jako pierwszy.</p>';
+}
+async function loadPlans() {
+  planGate();
+  if (!(configured && user && me)) return;
+  renderWeek();
+  if (!plans.length) $('pl-list').innerHTML = '<p class="empty">Ładuję kalendarz…</p>';
+  try {
+    const from = K.key(wkStart), to = K.key(addDays(wkStart, 6));
+    const [pl, pr] = await Promise.all([
+      sb.from('plans').select('id,user_id,day,start_time,end_time,kind,gym,note,plan_joins(user_id)').gte('day', from).lte('day', to).order('day').order('start_time'),
+      sb.from('profiles').select('id,name,first_name,last_name,avatar_path')
+    ]);
+    if (pl.error) throw pl.error;
+    if (pr.error) throw pr.error;
+    profiles = new Map(pr.data.map(x => [x.id, x]));
+    plans = pl.data;
+    const need = pr.data.map(x => x.avatar_path).filter(x => x && !plUrls.has(x));
+    if (need.length) (await signed(need)).forEach((v, k) => plUrls.set(k, v));
+    renderPlans();
+  } catch (e) { $('pl-list').innerHTML = `<p class="empty">${esc(errText(e))}</p>` }
+}
+function openPlanForm(p, day) {
+  plEdit = p ? p.id : null;
+  $('pl-f').hidden = false; $('pl-add').hidden = true;
+  $('pl-ft').textContent = p ? 'Zmień swój trening' : 'Kiedy trenujesz?';
+  const today = K.key(new Date()), from = K.key(wkStart), to = K.key(addDays(wkStart, 6));
+  $('pl-day').value = p ? p.day : day || (today >= from && today <= to ? today : from);
+  $('pl-from').value = p ? hm(p.start_time) : '18:00';
+  $('pl-to').value = p ? hm(p.end_time) : '19:30';
+  plKind = p && KINDS.includes(p.kind) ? p.kind : '';
+  $('pl-kind-x').value = p && !KINDS.includes(p.kind) ? p.kind : '';
+  $('pl-gym').value = p ? p.gym || '' : LS.get('kis-gym') || '';
+  $('pl-note').value = p ? p.note || '' : '';
+  $('pl-msg').textContent = '';
+  renderKinds();
+  $('pl-f').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+function closePlanForm() { $('pl-f').hidden = true; $('pl-add').hidden = false; plEdit = null }
+$('pl-add').onclick = () => openPlanForm(null);
+$('pl-cancel').onclick = closePlanForm;
+$('pl-prev').onclick = () => { wkStart = addDays(wkStart, -7); plans = []; loadPlans() };
+$('pl-next').onclick = () => { wkStart = addDays(wkStart, 7); plans = []; loadPlans() };
+$('pl-days').addEventListener('click', e => {
+  const b = e.target.closest('[data-d]'); if (!b) return;
+  const el = $('pd-' + b.dataset.d);
+  if (el) el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  else openPlanForm(null, b.dataset.d);
+});
+$('pl-f').addEventListener('submit', async e => {
+  e.preventDefault();
+  const kind = clean($('pl-kind-x').value) || plKind, msg = $('pl-msg'), st = $('pl-from').value, en = $('pl-to').value || null;
+  if (!kind) { msg.textContent = 'Wybierz, jaki trening.'; return }
+  if (en && en <= st) { msg.textContent = 'Godzina „do” musi być później niż „od”.'; return }
+  const row = { day: $('pl-day').value, start_time: st, end_time: en, kind: kind.slice(0, 30), gym: clean($('pl-gym').value) || null, note: $('pl-note').value.trim() || null };
+  $('pl-save').disabled = true; msg.textContent = 'Zapisuję…';
+  try {
+    const r = plEdit ? await sb.from('plans').update(row).eq('id', plEdit) : await sb.from('plans').insert(row);
+    if (r.error) throw r.error;
+    if (row.gym) LS.set('kis-gym', row.gym);
+    wkStart = monday(K.parse(row.day));
+    closePlanForm(); await loadPlans();
+    const el = $('pd-' + row.day); if (el) el.scrollIntoView({ block: 'start' });
+  } catch (err) { msg.textContent = errText(err) }
+  $('pl-save').disabled = false;
+});
+$('pl-list').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.ed) { openPlanForm(plans.find(p => p.id === b.dataset.ed)); return }
+  if (b.dataset.rm && b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Na pewno usunąć?'; return }
+  b.disabled = true;
+  try {
+    let r;
+    if (b.dataset.jn) r = await sb.from('plan_joins').insert({ plan_id: b.dataset.jn });
+    else if (b.dataset.lv) r = await sb.from('plan_joins').delete().eq('plan_id', b.dataset.lv).eq('user_id', user.id);
+    else if (b.dataset.rm) r = await sb.from('plans').delete().eq('id', b.dataset.rm);
+    if (r && r.error) throw r.error;
+    await loadPlans();
+  } catch (err) { b.disabled = false; b.textContent = errText(err) }
+});
 
 // ---------- start ----------
 let busy = false; // trwa zakładanie konta: profil zapisuje formularz, nie zdarzenie logowania
 async function start() {
-  renderBar(); renderPub();
+  renderBar(); renderPub(); planGate();
   if (!configured) return;
   showGate('<div class="g-card"><p class="note">Ładowanie…</p></div>');
   const { createClient } = await import('./supabase.mjs');
@@ -358,7 +488,7 @@ async function start() {
     if (!user && !was && ev !== 'INITIAL_SESSION') return; // np. nieudane logowanie: formularz zostaje z komunikatem
     setTimeout(() => {
       if (user) afterAuth();
-      else { mode = 'login'; me = null; myAvatar = ''; LS.set('kis-me', null); renderBar(); renderPub(); $('team-feed').innerHTML = ''; $('team-top').innerHTML = ''; renderLogin() }
+      else { mode = 'login'; me = null; myAvatar = ''; LS.set('kis-me', null); renderBar(); renderPub(); $('team-feed').innerHTML = ''; $('team-top').innerHTML = ''; plans = []; $('pl-list').innerHTML = ''; planGate(); renderLogin() }
     }, 0);
   });
 }

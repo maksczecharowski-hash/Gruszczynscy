@@ -78,3 +78,41 @@ create policy "wgraj swoje zdjecie" on storage.objects for insert to authenticat
 drop policy if exists "usun swoje zdjecie" on storage.objects;
 create policy "usun swoje zdjecie" on storage.objects for delete to authenticated
   using (bucket_id = 'photos' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- Kalendarz: planowane treningi (kiedy, w jakich godzinach, jaki trening)
+create table if not exists public.plans (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  day date not null,
+  start_time time not null,
+  end_time time,
+  kind text not null check (char_length(kind) between 1 and 30),
+  gym text check (char_length(gym) <= 80),
+  note text check (char_length(note) <= 200),
+  created_at timestamptz not null default now(),
+  check (end_time is null or end_time > start_time)
+);
+create index if not exists plans_day_idx on public.plans (day, start_time);
+
+-- Kto dołącza do czyjego treningu
+create table if not exists public.plan_joins (
+  plan_id uuid not null references public.plans on delete cascade,
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (plan_id, user_id)
+);
+
+alter table public.plans enable row level security;
+alter table public.plan_joins enable row level security;
+
+drop policy if exists "czytaj plany" on public.plans;
+create policy "czytaj plany" on public.plans for select to authenticated using (true);
+drop policy if exists "swoje plany" on public.plans;
+create policy "swoje plany" on public.plans for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+drop policy if exists "czytaj dolaczenia" on public.plan_joins;
+create policy "czytaj dolaczenia" on public.plan_joins for select to authenticated using (true);
+drop policy if exists "swoje dolaczenia" on public.plan_joins;
+create policy "swoje dolaczenia" on public.plan_joins for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());

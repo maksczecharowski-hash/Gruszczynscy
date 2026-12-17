@@ -98,7 +98,37 @@ summary{font-weight:600;cursor:pointer;min-height:30px}
 #toast[hidden]{display:none}
 #toast button{background:none;border:0;color:var(--acc);font-weight:600;min-height:44px;padding:0 12px}
 .editing{outline:2px solid var(--acc)}
-.tabs a{font-size:19px;padding:12px 6px}
+.tabs a{font-size:18px;padding:12px 4px}
+.pl-nav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pl-nav b{font:700 24px/1.1 "Barlow Condensed",sans-serif;text-align:center}
+.pl-nav button{width:44px;height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-size:20px;font-weight:600;flex:none}
+.pl-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:12px 0}
+.pl-days button{border:0;background:var(--card);border-radius:12px;padding:8px 0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--mute);min-height:64px}
+.pl-days button b{font:700 22px/1 "Barlow Condensed",sans-serif;color:var(--ink)}
+.pl-days button i{font-style:normal;min-width:20px;height:20px;border-radius:10px;background:var(--acc);color:#fff;font-size:12px;font-weight:600;display:grid;place-items:center;padding:0 5px}
+.pl-days button i:empty{visibility:hidden}
+.pl-days button.today{outline:2px solid var(--acc);outline-offset:-2px}
+.pl-add{width:100%;min-height:52px;border-radius:12px;border:0;background:var(--acc);color:#fff;font-weight:600;font-size:17px}
+#pl-f{margin-top:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;border:2px solid var(--acc)}
+#pl-f[hidden],#pl-ui[hidden]{display:none}
+.kinds{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.kinds button{min-height:40px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);font-weight:600;font-size:15px}
+.kinds button[aria-checked=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pl-day{margin-top:22px}
+.pl-day h3 span{font-size:16px}
+.pl-it{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.pl-time{flex:none;width:64px;font:700 20px/1.1 "Barlow Condensed",sans-serif}
+.pl-time small{display:block;font:500 14px Barlow,sans-serif;color:var(--mute)}
+.pl-b{flex:1;display:flex;flex-direction:column;gap:6px}
+.pl-who{display:flex;align-items:center;gap:8px;font-weight:600}
+.pl-who .ava{width:30px;height:30px;font-size:12px}
+.kind{align-self:flex-start;background:var(--ink);color:var(--bg);border-radius:999px;padding:2px 10px;font-size:14px;font-weight:600}
+.pl-meta{font-size:14px;color:var(--mute)}
+.pl-join{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14px;color:var(--mute)}
+.pl-join .ava{width:24px;height:24px;font-size:10px;margin-right:-4px;border:2px solid var(--bg)}
+.pl-act{display:flex;gap:8px;flex-wrap:wrap}
+.pl-act button{min-height:40px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);padding:0 12px;font-weight:600;font-size:14px}
+.pl-act .go{background:var(--acc);border-color:var(--acc);color:#fff}
 #pub{margin-top:24px;border:2px solid var(--acc)}
 #pub[hidden]{display:none}
 .pub-h{margin:0 0 8px;font:700 22px/1.1 "Barlow Condensed",sans-serif}
@@ -170,7 +200,7 @@ body.locked{overflow:hidden}
   </div>
   <div class="bar" id="bar"><i id="fill"></i></div>
   <div class="macros" id="macros"></div>
-  <nav class="tabs"><a href="#posilki" id="t-posilki">Posiłki</a><a href="#trening" id="t-trening">Trening</a><a href="#ekipa" id="t-ekipa">Ekipa</a></nav>
+  <nav class="tabs"><a href="#posilki" id="t-posilki">Posiłki</a><a href="#trening" id="t-trening">Trening</a><a href="#ekipa" id="t-ekipa">Ekipa</a><a href="#plan" id="t-plan">Plan</a></nav>
  </div>
 </header>
 <main class="wrap">
@@ -223,6 +253,27 @@ body.locked{overflow:hidden}
   <div class="team-bar"><select id="team-gym" aria-label="Filtruj po siłowni"><option value="">Wszystkie siłownie</option></select><button id="team-ref" type="button">Odśwież</button></div>
   <div id="team-top"></div>
   <div id="team-feed"></div>
+ </section>
+ <section id="v-plan" hidden>
+  <p id="pl-off" class="note"></p>
+  <div id="pl-ui">
+   <div class="pl-nav"><button id="pl-prev" type="button" aria-label="Poprzedni tydzień">‹</button><b id="pl-range"></b><button id="pl-next" type="button" aria-label="Następny tydzień">›</button></div>
+   <div id="pl-days" class="pl-days"></div>
+   <button id="pl-add" type="button" class="pl-add">+ Wpisz swój trening</button>
+   <form id="pl-f" class="card" autocomplete="off" hidden>
+    <p class="pub-h" id="pl-ft">Kiedy trenujesz?</p>
+    <label class="grow">Dzień<input id="pl-day" type="date" required></label>
+    <label>Od<input id="pl-from" type="time" step="900" required value="18:00"></label>
+    <label>Do<input id="pl-to" type="time" step="900" value="19:30"></label>
+    <div class="grow"><span class="lbl2">Jaki trening</span><div id="pl-kinds" class="kinds" role="radiogroup" aria-label="Rodzaj treningu"></div>
+     <input id="pl-kind-x" maxlength="30" placeholder="albo wpisz własny, np. Barki + brzuch" style="margin-top:8px"></div>
+    <label class="grow">Siłownia (opcjonalnie)<input id="pl-gym" list="gymlist" maxlength="80"></label>
+    <label class="grow">Notatka (opcjonalnie)<input id="pl-note" maxlength="200" placeholder="np. szukam kogoś do asekuracji"></label>
+    <div class="btns"><button type="button" id="pl-cancel">Anuluj</button><button class="pri" id="pl-save">Zapisz w kalendarzu</button></div>
+    <p id="pl-msg" class="note" role="status"></p>
+   </form>
+   <div id="pl-list"></div>
+  </div>
  </section>
  <div id="wk"><h2>Ostatnie 7 dni</h2>
  <div id="week"></div></div>
@@ -386,8 +437,8 @@ $('prev').onclick=()=>{day=shift(day,-1);render()};
 $('next').onclick=()=>{day=shift(day,1);render()};
 $('today').onclick=()=>{day=key(new Date());render()};
 
-function route(){const v={'#trening':'trening','#ekipa':'ekipa'}[location.hash]||'posilki';['posilki','trening','ekipa'].forEach(x=>{$('v-'+x).hidden=x!==v;$('t-'+x).classList.toggle('on',x===v)});$('wk').hidden=v==='ekipa';dispatchEvent(new CustomEvent('kis-view',{detail:v}))}
-window.KIS={day:()=>day,sets:()=>[...S.sets.values()].filter(s=>s.date===day).sort((a,b)=>a.t-b.t),esc,f1,fmt,parse};
+function route(){const v={'#trening':'trening','#ekipa':'ekipa','#plan':'plan'}[location.hash]||'posilki';['posilki','trening','ekipa','plan'].forEach(x=>{$('v-'+x).hidden=x!==v;$('t-'+x).classList.toggle('on',x===v)});$('wk').hidden=v==='ekipa'||v==='plan';dispatchEvent(new CustomEvent('kis-view',{detail:v}))}
+window.KIS={key,day:()=>day,sets:()=>[...S.sets.values()].filter(s=>s.date===day).sort((a,b)=>a.t-b.t),esc,f1,fmt,parse};
 addEventListener('hashchange',route);route();
 fillCfg();render();
 
