@@ -1,6 +1,6 @@
 // Wersję podnieś przy każdej zmianie plików, żeby telefon pobrał nowe.
 const V='kalorie-serie-v17';
-const FILES=['./','index.html','team.mjs','gyms.mjs','scanner.mjs','exercises.mjs','zxing.mjs','supabase.mjs','config.js','manifest.webmanifest','icon-192.png','icon-512.png','apple-touch-icon.png'];
+const FILES=['./','index.html','team.mjs','gyms.mjs','scanner.mjs','exercises.mjs','timer.mjs','zxing.mjs','supabase.mjs','config.js','manifest.webmanifest','icon-192.png','icon-512.png','apple-touch-icon.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 // Najpierw sieć (zawsze najnowsza wersja), bez internetu z pamięci telefonu.

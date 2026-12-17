@@ -99,6 +99,18 @@ button.post-h:disabled{cursor:default}
 .push-ban p{margin:0;flex:1 1 100%}
 .pf-push{margin-top:10px}
 .pf-push button{width:100%;min-height:46px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600}
+.tm{margin-bottom:14px}
+.tm-go{width:100%;min-height:56px;display:flex;align-items:center;justify-content:center;gap:10px;border:0;border-radius:12px;background:var(--acc);color:#fff;font-weight:700;font-size:18px}
+.tm-last{margin:10px 0 0}
+.tm-run{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0 10px}
+.tm-l{font-size:14px;color:var(--mute)}
+.tm-c{font:700 60px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;color:var(--acc2)}
+.tm-s{font-size:13px;color:var(--mute)}
+.tm .btns button{flex:1;min-height:48px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600}
+.tm .btns .pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.tm-pill{order:2;margin-left:auto;min-height:36px;padding:0 12px;border:0;border-radius:999px;background:var(--acc);color:#fff;font:700 18px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.tm-pill[hidden]{display:none}
+.tm-pill:not([hidden])+.me-btn{margin-left:8px}
 .ai-row{flex:1 1 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .ai-row[hidden]{display:none}
 .ai-row button{min-height:48px;border-radius:12px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);font-weight:600;font-size:15px;padding:4px 8px;line-height:1.2}
@@ -342,6 +354,7 @@ body.locked{overflow:hidden}
  <div class="wrap">
   <div class="top">
    <span class="brand">Gruszczyńscy</span>
+   <button id="tm-pill" class="tm-pill" type="button" hidden aria-label="Trwa trening, przejdź do stopera"></button>
    <button id="me-btn" class="me-btn" type="button" aria-label="Mój profil" hidden></button>
    <div class="dnav"><button id="prev" aria-label="Poprzedni dzień">‹</button><button id="today" class="dlabel" title="Wróć do dziś">Dziś</button><button id="next" aria-label="Następny dzień">›</button></div>
   </div>
@@ -379,6 +392,7 @@ body.locked{overflow:hidden}
  </section>
 
  <section id="v-trening" hidden>
+  <div id="tm" class="card tm"></div>
   <form id="sf" class="card" autocomplete="off">
    <label class="grow">Ćwiczenie<input id="s-ex" required placeholder="Stuknij i wybierz albo wpisz"></label>
    <label>Ciężar kg<input id="s-w" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></label>
@@ -682,5 +696,6 @@ if('serviceWorker' in navigator){
 <script type="module" src="team.mjs"></script>
 <script type="module" src="scanner.mjs"></script>
 <script type="module" src="exercises.mjs"></script>
+<script type="module" src="timer.mjs"></script>
 </body>
 </html>
