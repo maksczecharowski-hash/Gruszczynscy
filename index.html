@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#e2492b">
+<meta name="theme-color" content="#1c1d21">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -15,15 +15,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121315);--ink:light-dark(#17171a,#f1efec);--mute:light-dark(#62626a,#a3a2a8);--line:light-dark(#e6e4e0,#2a2b2f);--card:light-dark(#f6f5f3,#1b1c1f);--acc:light-dark(#e2492b,#c63e22);--acc2:light-dark(#b8341a,#ff8a6b);--bandink:#fff}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:dark;--bg:#111214;--ink:#f2f0ec;--mute:#a3a2a8;--line:#2c2d32;--card:#1c1d21;--acc:#ff5a36;--acc2:#ff8a6b;--band:#1c1d21;--bandink:#fff}
+/* Motyw: Nocny grafit (zawsze ciemny) */
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
 .wrap{max-width:760px;margin:0 auto;padding:0 16px}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
-.band{background:var(--acc);color:var(--bandink);padding:calc(14px + env(safe-area-inset-top)) 0 0}
+.band{background:var(--band);color:var(--bandink);padding:calc(14px + env(safe-area-inset-top)) 0 0}
 .wrap{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
 main.wrap{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 #install{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px;border:2px solid var(--acc)}
@@ -96,15 +96,15 @@ button.post-h:disabled{cursor:default}
 .unit{font:600 24px "Barlow Condensed",sans-serif;opacity:.85}
 .leftt{font:600 22px/1.2 "Barlow Condensed",sans-serif;text-align:right}
 .bar{height:14px;background:rgb(0 0 0/.18);border-radius:8px;margin:14px 0 10px;overflow:hidden}
-.bar i{display:block;height:100%;width:0;background:#fff;border-radius:8px;transition:width .3s}
-.bar.over i{background:#1d1d1f}
+.bar i{display:block;height:100%;width:0;background:var(--acc);border-radius:8px;transition:width .3s}
+.bar.over i{background:#fff}
 .macros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;font-size:14px}
 .mac{display:flex;flex-direction:column;gap:3px}
 .mac span{opacity:.9}
 .mac b{font:700 20px/1 "Barlow Condensed",sans-serif}
 .mac i{display:block;height:6px;border-radius:3px;background:rgb(0 0 0/.18);overflow:hidden}
-.mac i u{display:block;height:100%;background:#fff;border-radius:3px}
-.mac i.ov u{background:#1d1d1f}
+.mac i u{display:block;height:100%;background:var(--acc);border-radius:3px}
+.mac i.ov u{background:#fff}
 .goals-btn{margin-top:10px;min-height:36px;border:0;border-radius:999px;background:rgb(255 255 255/.18);color:#fff;font-weight:600;font-size:14px;padding:0 14px}
 #goals{margin-top:28px}
 #goals+details{margin-top:12px}
@@ -123,7 +123,7 @@ input,select{font-size:16px;min-height:46px;padding:8px 10px;border:1.5px solid 
 input:focus,select:focus{border-color:var(--acc)}
 input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:left}
 input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{text-align:left;margin:0}
-body::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top);background:var(--acc);z-index:12;pointer-events:none}
+body::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top);background:var(--band);z-index:12;pointer-events:none}
 .btns{display:flex;gap:8px;flex-wrap:wrap;flex:1 1 100%}
 .btns button,.again{min-height:46px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);padding:0 16px;font-weight:600}
 .btns .pri{background:var(--acc);border-color:var(--acc);color:#fff;flex:1}
@@ -273,7 +273,7 @@ summary{font-weight:600;cursor:pointer;min-height:30px}
 .gp-more{margin:0;padding:10px 12px;font-size:13px;color:var(--mute)}
 .post .kind{margin:6px 6px 0 0}
 body.locked{overflow:hidden}
-#gate{position:fixed;inset:0;z-index:20;overflow-y:auto;background:linear-gradient(var(--acc) 0 230px,var(--bg) 230px);padding:calc(28px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom))}
+#gate{position:fixed;inset:0;z-index:20;overflow-y:auto;background:linear-gradient(var(--band) 0 230px,var(--bg) 230px);padding:calc(28px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom))}
 #gate[hidden]{display:none}
 .g-in{max-width:460px;margin:0 auto}
 .g-brand{margin:0 0 18px;color:#fff;font:700 clamp(44px,13vw,64px)/1 "Barlow Condensed",sans-serif}
