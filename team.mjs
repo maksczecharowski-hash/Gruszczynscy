@@ -285,7 +285,7 @@ function renderPub() {
   const sets = K.sets(), box = $('pub'), off = $('pub-off'), f = $('pub-f');
   box.hidden = !sets.length;
   if (!sets.length) return;
-  if (!configured) { off.textContent = 'Publikowanie zadziała, gdy ekipa zostanie podłączona (zakładka Ekipa).'; f.hidden = true; return }
+  if (!configured) { off.textContent = 'Publikowanie zadziała, gdy ekipa zostanie podłączona (zakładka Gruszczyńscy).'; f.hidden = true; return }
   if (!user || !me) { off.textContent = 'Zaloguj się, żeby pokazać ten trening ekipie.'; f.hidden = true; return }
   off.textContent = ''; f.hidden = false;
   $('pub-go').textContent = pubMap()[K.day()] ? 'Zaktualizuj opublikowany trening' : 'Opublikuj trening';
@@ -334,7 +334,7 @@ $('pub-f').addEventListener('submit', async e => {
     }
     if (gym) LS.set('kis-gym', known || gym);
     photoBlob = null; $('pub-photo').value = ''; $('pub-prev').hidden = true; $('pub-note').value = '';
-    msg.innerHTML = 'Opublikowano. Zobacz w zakładce <a href="#ekipa">Ekipa</a>.';
+    msg.innerHTML = 'Opublikowano. Zobacz w zakładce <a href="#ekipa">Gruszczyńscy</a>.';
     renderPub(); loaded = false;
   } catch (err) { msg.textContent = errText(err) }
   go.disabled = false;
