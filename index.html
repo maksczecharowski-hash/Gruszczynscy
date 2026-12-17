@@ -45,8 +45,19 @@ main.wrap{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .bar{height:14px;background:rgb(0 0 0/.18);border-radius:8px;margin:14px 0 10px;overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:#fff;border-radius:8px;transition:width .3s}
 .bar.over i{background:#1d1d1f}
-.macros{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:15px}
-.macros b{font-weight:600}
+.macros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;font-size:14px}
+.mac{display:flex;flex-direction:column;gap:3px}
+.mac span{opacity:.9}
+.mac b{font:700 20px/1 "Barlow Condensed",sans-serif}
+.mac i{display:block;height:6px;border-radius:3px;background:rgb(0 0 0/.18);overflow:hidden}
+.mac i u{display:block;height:100%;background:#fff;border-radius:3px}
+.mac i.ov u{background:#1d1d1f}
+.goals-btn{margin-top:10px;min-height:36px;border:0;border-radius:999px;background:rgb(255 255 255/.18);color:#fff;font-weight:600;font-size:14px;padding:0 14px}
+#goals{margin-top:28px}
+#goals+details{margin-top:12px}
+.calc{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;font-size:15px}
+.calc[hidden]{display:none}
+.calc button{min-height:40px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);padding:0 12px;font-weight:600;font-size:14px}
 .tabs{display:flex;gap:4px;margin-top:16px}
 .tabs a{flex:1;text-align:center;padding:12px;color:#fff;text-decoration:none;font:700 20px/1 "Barlow Condensed",sans-serif;border-radius:12px 12px 0 0;opacity:.8}
 .tabs a.on{background:var(--bg);color:var(--ink);opacity:1}
@@ -200,6 +211,7 @@ body.locked{overflow:hidden}
   </div>
   <div class="bar" id="bar"><i id="fill"></i></div>
   <div class="macros" id="macros"></div>
+  <button id="goals-btn" type="button" class="goals-btn">Ustaw swoje cele</button>
   <nav class="tabs"><a href="#posilki" id="t-posilki">Posiłki</a><a href="#trening" id="t-trening">Trening</a><a href="#ekipa" id="t-ekipa">Ekipa</a><a href="#plan" id="t-plan">Plan</a></nav>
  </div>
 </header>
@@ -278,12 +290,19 @@ body.locked{overflow:hidden}
  <div id="wk"><h2>Ostatnie 7 dni</h2>
  <div id="week"></div></div>
 
- <details class="card">
-  <summary>Cele i kopia zapasowa</summary>
+ <details class="card" id="goals">
+  <summary>Twoje cele dzienne</summary>
+  <p class="note" style="margin-top:8px">Wpisz, ile chcesz dziennie zjeść. Cele są zapisane w tym telefonie, więc każdy ustawia swoje. Puste pole makro = bez celu.</p>
   <div class="cfg">
-   <label>Kalorie kcal<input id="cfg-goal" type="number" inputmode="numeric" min="500" step="50"></label>
-   <label>Białko g<input id="cfg-prot" type="number" inputmode="numeric" min="0" step="5"></label>
+   <label>Kalorie kcal<input id="cfg-goal" type="number" inputmode="numeric" min="500" max="10000" step="10"></label>
+   <label>Białko g<input id="cfg-prot" type="number" inputmode="numeric" min="0" max="1000" step="1"></label>
+   <label>Węgle g<input id="cfg-carb" type="number" inputmode="numeric" min="0" max="2000" step="1"></label>
+   <label>Tłuszcz g<input id="cfg-fat" type="number" inputmode="numeric" min="0" max="1000" step="1"></label>
   </div>
+  <div class="calc" id="cfg-calc" hidden><span id="cfg-calc-t"></span><button id="cfg-fix" type="button">Ustaw kalorie na tę wartość</button></div>
+ </details>
+ <details class="card">
+  <summary>Kopia zapasowa</summary>
   <p class="note" style="margin-top:14px">Wszystkie wpisy są zapisane tylko w tym telefonie. Co jakiś czas zrób kopię — przyda się przy zmianie telefonu albo czyszczeniu przeglądarki.</p>
   <div class="bk"><button id="exp" type="button">Zapisz kopię (plik)</button><label class="btn" for="imp">Wczytaj kopię</label><input id="imp" type="file" accept="application/json,.json"></div>
   <p id="bk-msg" class="note" style="margin-top:8px"></p>
@@ -311,7 +330,7 @@ const TYPES=['Śniadanie','Drugie śniadanie','Obiad','Przekąska','Kolacja'];
 
 let day=key(new Date()),editing=null,db=null,base=null;
 const pending=[];
-const S={meals:new Map(),sets:new Map(),cfg:{goal:2500,prot:140}};
+const S={meals:new Map(),sets:new Map(),cfg:{goal:2500,prot:140,carb:0,fat:0}};
 
 const LS='kalorie-serie-v1';
 try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){(j.meals||[]).forEach(m=>S.meals.set(m.id,m));(j.sets||[]).forEach(s=>S.sets.set(s.id,s));if(j.cfg)Object.assign(S.cfg,j.cfg)}}catch(e){}
@@ -347,7 +366,7 @@ function render(){
  $('left').textContent=left>=0?`zostało ${fmt(left)} z ${fmt(goal)}`:`${fmt(-left)} ponad cel ${fmt(goal)}`;
  $('fill').style.width=Math.min(100,tot.k/goal*100)+'%';
  $('bar').classList.toggle('over',left<0);
- $('macros').innerHTML=[['Białko',tot.p,num(S.cfg.prot)],['Węglowodany',tot.c],['Tłuszcz',tot.f]].map(([n,v,g])=>`<span><b>${fmt(v)}${g?' / '+fmt(g):''} g</b> ${n.toLowerCase()}</span>`).join('');
+ $('macros').innerHTML=[['Białko',tot.p,num(S.cfg.prot)],['Węgle',tot.c,num(S.cfg.carb)],['Tłuszcz',tot.f,num(S.cfg.fat)]].map(([n,v,g])=>`<div class="mac"><span>${n}</span><b>${fmt(v)}${g?' / '+fmt(g):''} g</b>${g?`<i class="${v>g*1.05?'ov':''}"><u style="width:${Math.min(100,v/g*100)}%"></u></i>`:''}</div>`).join('');
 
  $('meals').innerHTML=TYPES.map(ty=>{
   const l=ms.filter(m=>(TYPES.includes(m.type)?m.type:'Przekąska')===ty);if(!l.length)return'';
@@ -392,8 +411,20 @@ function hint(){
  $('s-hint').textContent='Poprzednio ('+parse(d).toLocaleDateString('pl-PL',{day:'numeric',month:'short'})+'): '+l.map(s=>(num(s.w)?f1(num(s.w))+' kg':'bez obc.')+' × '+num(s.r)).join(', ');
 }
 
-function fillCfg(){$('cfg-goal').value=S.cfg.goal;$('cfg-prot').value=S.cfg.prot}
-['goal','prot'].forEach(k=>$('cfg-'+k).addEventListener('change',e=>{const v=num(e.target.value);if(v>0){S.cfg[k]=v;saveCfg()}}));
+function calcNote(){
+ const p=num(S.cfg.prot),c=num(S.cfg.carb),f=num(S.cfg.fat),k=Math.round((p*4+c*4+f*9)/10)*10;
+ const show=c>0&&f>0&&p>0;
+ $('cfg-calc').hidden=!show;
+ if(show){$('cfg-calc-t').textContent='Z Twoich makro wychodzi ok. '+fmt(k)+' kcal'+(Math.abs(k-num(S.cfg.goal))>50?' (cel: '+fmt(num(S.cfg.goal))+' kcal).':' — zgadza się z celem.');$('cfg-fix').hidden=Math.abs(k-num(S.cfg.goal))<=50;$('cfg-fix').dataset.k=k}
+}
+function fillCfg(){$('cfg-goal').value=S.cfg.goal;['prot','carb','fat'].forEach(k=>$('cfg-'+k).value=num(S.cfg[k])||'');calcNote()}
+['goal','prot','carb','fat'].forEach(k=>$('cfg-'+k).addEventListener('change',e=>{
+ const v=Math.round(num(e.target.value));
+ if(k==='goal'){if(v>=500&&v<=10000){S.cfg.goal=v;saveCfg()}else e.target.value=S.cfg.goal}
+ else{S.cfg[k]=v>0?Math.min(v,2000):0;e.target.value=S.cfg[k]||'';saveCfg()}
+ calcNote()}));
+$('cfg-fix').onclick=()=>{S.cfg.goal=+$('cfg-fix').dataset.k;saveCfg();fillCfg()};
+$('goals-btn').onclick=()=>{const d=$('goals');d.open=true;d.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});setTimeout(()=>$('cfg-goal').focus({preventScroll:true}),300)};
 
 function resetMeal(){['m-name','m-kcal','m-p','m-c','m-f'].forEach(i=>$(i).value='');editing=null;$('m-save').textContent='Dodaj posiłek';$('m-cancel').hidden=true}
 $('mf').addEventListener('submit',e=>{
