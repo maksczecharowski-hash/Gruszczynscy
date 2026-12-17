@@ -98,6 +98,24 @@ summary{font-weight:600;cursor:pointer;min-height:30px}
 #toast[hidden]{display:none}
 #toast button{background:none;border:0;color:var(--acc);font-weight:600;min-height:44px;padding:0 12px}
 .editing{outline:2px solid var(--acc)}
+.tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;flex:1 1 100%}
+.tools button{min-height:52px;border-radius:12px;border:0;background:var(--ink);color:var(--bg);font-weight:600;font-size:15px;padding:6px 10px;line-height:1.2}
+#prod{flex:1 1 100%;display:flex;flex-direction:column;gap:6px;border:2px solid var(--acc);border-radius:12px;padding:12px;background:var(--bg)}
+#prod[hidden]{display:none}
+#prod span{font-size:14px;color:var(--mute)}
+#ai-msg{background:var(--bg);border-radius:10px;padding:8px 10px;color:var(--ink)}
+#ai-msg:empty{display:none}
+#scan{position:fixed;inset:0;background:#000;z-index:9;display:flex;align-items:center;justify-content:center;padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
+#scan[hidden]{display:none}
+.scan-in{width:100%;max-width:520px;display:flex;flex-direction:column;gap:12px;color:#fff}
+.vid{position:relative;border-radius:16px;overflow:hidden;background:#111;aspect-ratio:3/4;max-height:60vh}
+.vid video{width:100%;height:100%;object-fit:cover;display:block}
+.vid i{position:absolute;left:10%;right:10%;top:38%;bottom:38%;border:3px solid #fff;border-radius:12px;box-shadow:0 0 0 999px rgb(0 0 0/.35)}
+#scan-t{margin:0;text-align:center}
+#scan-f{display:flex;gap:8px}
+#scan-f input{background:#1b1c1f;color:#fff;border-color:#333}
+#scan-f button,#scan-x{min-height:46px;border-radius:10px;border:0;padding:0 16px;font-weight:600;background:var(--acc);color:#fff;flex:none}
+#scan-x{background:#2a2b2f}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
 </style>
 </head>
@@ -121,6 +139,8 @@ summary{font-weight:600;cursor:pointer;min-height:30px}
  <div id="install" class="card" hidden><p id="install-t"></p><button id="install-go" class="pri" hidden>Zainstaluj</button><button id="install-x">Później</button></div>
  <section id="v-posilki">
   <form id="mf" class="card" autocomplete="off">
+   <div class="tools"><button type="button" id="scan-btn">Skanuj kod kreskowy</button><button type="button" id="photo-btn">Zdjęcie posiłku (AI)</button><input id="photo" type="file" accept="image/*" hidden></div>
+   <div id="prod" hidden><b id="prod-n"></b><span id="prod-i"></span><label>Ile gramów zjadłeś<input id="p-g" type="number" inputmode="decimal" min="0" step="any"></label></div>
    <label class="grow">Produkt lub danie<input id="m-name" required placeholder="np. owsianka z bananem, 200 g kurczaka"></label>
    <label>kcal<input id="m-kcal" type="number" inputmode="decimal" min="0" step="any" required></label>
    <label>Białko g<input id="m-p" type="number" inputmode="decimal" min="0" step="any"></label>
@@ -128,9 +148,11 @@ summary{font-weight:600;cursor:pointer;min-height:30px}
    <label>Tłuszcz g<input id="m-f" type="number" inputmode="decimal" min="0" step="any"></label>
    <label class="grow">Posiłek<select id="m-type"></select></label>
    <div class="btns">
+    <button type="button" id="ai">Oszacuj z AI</button>
     <button type="button" id="m-cancel" hidden>Anuluj</button>
     <button type="submit" id="m-save" class="pri">Dodaj posiłek</button>
    </div>
+   <p id="ai-msg" class="note" role="status"></p>
   </form>
   <div id="recent" class="chips"></div>
   <div id="meals"></div>
@@ -161,9 +183,19 @@ summary{font-weight:600;cursor:pointer;min-height:30px}
   <p class="note" style="margin-top:14px">Wszystkie wpisy są zapisane tylko w tym telefonie. Co jakiś czas zrób kopię — przyda się przy zmianie telefonu albo czyszczeniu przeglądarki.</p>
   <div class="bk"><button id="exp" type="button">Zapisz kopię (plik)</button><label class="btn" for="imp">Wczytaj kopię</label><input id="imp" type="file" accept="application/json,.json"></div>
   <p id="bk-msg" class="note" style="margin-top:8px"></p>
+  <p style="margin:22px 0 6px;font-weight:600">Zdjęcia i szacowanie przez AI</p>
+  <label class="grow">Klucz API Claude<input id="api-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…"></label>
+  <p class="note" style="margin-top:8px">Klucz utworzysz na platform.claude.com → API Keys (to konto Claude Console, osobne od claude.ai, z własnym doładowaniem). Jedno zdjęcie kosztuje zwykle kilka–kilkanaście groszy. Klucz zostaje tylko w tym telefonie i nie trafia do kopii zapasowej. Skaner kodów działa bez klucza.</p>
+  <p id="key-msg" class="note" style="margin-top:6px"></p>
  </details>
  <p id="status" class="note" style="margin-top:14px"></p>
 </main>
+<div id="scan" hidden><div class="scan-in">
+ <div class="vid"><video id="scan-v" playsinline muted autoplay></video><i></i></div>
+ <p id="scan-t">Nakieruj aparat na kod kreskowy</p>
+ <form id="scan-f" autocomplete="off"><input id="scan-code" inputmode="numeric" placeholder="albo wpisz numer spod kodu"><button>Szukaj</button></form>
+ <button id="scan-x" type="button">Zamknij</button>
+</div></div>
 <div id="toast" hidden role="status"><span id="toast-t"></span><button id="toast-u">Cofnij</button></div>
 
 <script>
@@ -358,5 +390,6 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
 
 }
 </script>
+<script type="module" src="extras.mjs"></script>
 </body>
 </html>
