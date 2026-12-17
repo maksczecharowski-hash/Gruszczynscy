@@ -116,3 +116,8 @@ create policy "czytaj dolaczenia" on public.plan_joins for select to authenticat
 drop policy if exists "swoje dolaczenia" on public.plan_joins;
 create policy "swoje dolaczenia" on public.plan_joins for all to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- Dostęp aplikacji do tabel (potrzebne, gdy projekt nie nadaje go automatycznie)
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.profiles, public.workouts, public.sets, public.plans, public.plan_joins to authenticated;
+revoke all on public.profiles, public.workouts, public.sets, public.plans, public.plan_joins from anon;
