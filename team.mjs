@@ -192,7 +192,7 @@ async function afterAuth() {
   } catch { me = cached }
   if (!complete(me)) { renderProfileForm(true); return }
   profiles.set(me.id, me);
-  hideGate(); renderBar(); renderMeBtn(); aiVisible(); renderPub(); planGate(); loaded = false; loadGyms(); loadMyWorkouts();
+  hideGate(); renderBar(); renderMeBtn(); aiVisible(); checkNewBadges(); renderPub(); planGate(); loaded = false; loadGyms(); loadMyWorkouts();
   sb.from('workouts').select('gym').not('gym', 'is', null).limit(500).then(r => r.data && addKnownGyms(r.data.filter(x => x.gym).map(x => x.gym.trim())));
   if (view === 'ekipa') loadFeed();
   if (view === 'plan') loadPlans();
@@ -363,6 +363,7 @@ $('pub-f').addEventListener('submit', async e => {
     if (gym) LS.set('kis-gym', known || gym);
     photoBlob = null; $('pub-photo').value = ''; $('pub-prev').hidden = true; $('pub-note').value = ''; $('pub-dur').value = ''; pubKind = ''; if (gym) addKnownGyms([known || gym]);
     msg.innerHTML = 'Opublikowano. Zobacz w zakładce <a href="#ekipa">Gruszczyńscy</a>.';
+    checkNewBadges().then(nw => { if (nw.length) { const p = document.createElement('p'); p.className = 'new-bd'; p.textContent = (nw.length > 1 ? 'Nowe odznaki: ' : 'Nowa odznaka: ') + nw.map(x => x.t).join(', ') + '! Zobacz w swoim profilu.'; msg.after(p); setTimeout(() => p.remove(), 12000) } });
     renderPub(); loaded = false; loadMyWorkouts();
   } catch (err) { msg.textContent = errText(err) }
   go.disabled = false;
@@ -595,6 +596,49 @@ $('hist').addEventListener('click', e => {
   const b = e.target.closest('[data-hday]'); if (b) K.goto(b.dataset.hday);
 });
 
+// ---------- odznaki ----------
+const BENCH = /(wyciskani\w*.*(le[żz]|ław|law)|ław\w*\s*p[łl]ask|bench)/i, NOT_FLAT = /(sko[śs]n|incline|hantl|dumbbell|w[ąa]sk|smith)/i;
+const TIERS = [25, 50, 100, 250, 500];
+async function badgesFor(uid) {
+  const [w, s] = await Promise.all([
+    sb.from('workouts').select('done_on').eq('user_id', uid).limit(5000),
+    sb.from('sets').select('exercise,weight').eq('user_id', uid).gte('weight', 100).limit(2000)
+  ]);
+  const days = (w.data || []).map(x => x.done_on), wk = new Map();
+  new Set(days).forEach(d => { const k = K.key(monday(K.parse(d))); wk.set(k, (wk.get(k) || 0) + 1) });
+  return {
+    total: days.length,
+    bestWeek: Math.max(0, ...wk.values()),
+    bench: (s.data || []).some(x => +x.weight >= 100 && BENCH.test(x.exercise) && !NOT_FLAT.test(x.exercise))
+  };
+}
+function badgeList(b) {
+  const tier = TIERS.filter(t => b.total >= t).pop(), next = TIERS.find(t => b.total < t);
+  return [
+    { id: 'man', on: b.bench, t: 'Mężczyzna', d: '100 kg na ławie', ic: '100<small>kg</small>', cls: 'b-man', prog: 'jeszcze przed Tobą' },
+    { id: 'work', on: b.bestWeek >= 5, t: 'Pracuś', d: 'min. 5 treningów w jednym tygodniu', ic: '5×', cls: 'b-work', prog: `najlepszy tydzień: ${b.bestWeek}/5` },
+    tier && { id: 't' + tier, on: true, t: `${tier} treningów`, d: `${tier} odbytych treningów`, ic: tier, cls: 'b-t' + tier },
+    next && { id: 't' + next, on: false, t: `${next} treningów`, d: `${next} odbytych treningów`, ic: next, cls: 'b-t' + next, prog: `${b.total}/${next}` }
+  ].filter(Boolean);
+}
+function badgesHTML(b, mine) {
+  const list = badgeList(b).filter(x => x.on || mine);
+  if (!list.length) return '<h3 style="margin-top:22px">Odznaki</h3><p class="empty" style="padding:8px 0">Jeszcze bez odznak.</p>';
+  return '<h3 style="margin-top:22px">Odznaki</h3><div class="bds">' + list.map(x =>
+    `<div class="bd${x.on ? '' : ' off'}"><span class="md ${x.cls}">${x.ic}</span><b>${esc(x.t)}</b><small>${esc(x.on ? x.d : x.d + ' · ' + x.prog)}</small></div>`).join('') + '</div>';
+}
+// Po publikacji: czy wpadła nowa odznaka?
+async function checkNewBadges() {
+  try {
+    const list = badgeList(await badgesFor(user.id)), got = list.filter(x => x.on).map(x => x.id);
+    const key = 'kis-badges-' + user.id, had = LS.get(key);
+    LS.set(key, JSON.stringify(got));
+    if (had == null) return [];
+    const old = JSON.parse(had);
+    return list.filter(x => x.on && !old.includes(x.id));
+  } catch { return [] }
+}
+
 // ---------- profil (panel z boku) ----------
 const sheet = $('sheet');
 function closeSheet() { sheet.hidden = true; document.body.classList.remove('locked') }
@@ -611,10 +655,11 @@ async function openProfile(uid) {
   let p = mine ? me : profiles.get(uid);
   body.innerHTML = '<p class="empty">Ładuję profil…</p>';
   try {
-    const [pr, ws, st] = await Promise.all([
+    const [pr, ws, st, bd] = await Promise.all([
       sb.from('profiles').select('*').eq('id', uid).maybeSingle(),
       sb.from('workouts').select('*,sets(exercise,weight,reps,position)', { count: 'exact' }).eq('user_id', uid).order('done_on', { ascending: false }).order('created_at', { ascending: false }).range(0, PF_PAGE - 1),
-      sb.from('sets').select('exercise,weight,reps').eq('user_id', uid).gt('weight', 0).order('weight', { ascending: false }).limit(500)
+      sb.from('sets').select('exercise,weight,reps').eq('user_id', uid).gt('weight', 0).order('weight', { ascending: false }).limit(500),
+      badgesFor(uid).catch(() => null)
     ]);
     if (pr.error) throw pr.error;
     p = pr.data || p || who(uid);
@@ -629,6 +674,7 @@ async function openProfile(uid) {
       <div class="pf-stats">${stat('Waga', p.weight_kg != null ? f1(+p.weight_kg) + ' kg' : '–')}${stat('Wzrost', p.height_cm != null ? (+p.height_cm) + ' cm' : '–')}${stat('Treningi', total)}</div>
       ${upd ? `<p class="note" style="margin:6px 0 0">Waga i wzrost zaktualizowane ${esc(upd)}</p>` : ''}
       ${mine ? '<div class="btns pf-act"><button type="button" class="pri" id="pf-edit">Edytuj profil</button><button type="button" id="pf-out">Wyloguj</button></div>' : ''}
+      ${bd ? badgesHTML(bd, mine) : ''}
       ${recs.length ? '<h3 style="margin-top:22px">Rekordy</h3><div class="tops">' + recs.map(r => `<div>${esc(r.exercise)}<b>${f1(+r.weight)} kg × ${+r.reps}</b></div>`).join('') + '</div>' : ''}
       <h3 style="margin-top:22px">Historia treningów</h3>
       <div id="pf-list">${work.length ? work.map(w => postHTML(w, urls)).join('') : '<p class="empty">Brak opublikowanych treningów.</p>'}</div>
