@@ -2,12 +2,18 @@
 -- Wklej całość w Supabase → SQL Editor → New query i kliknij Run.
 -- Można uruchomić ponownie: nic się nie zdubluje.
 
--- Profile (imię widoczne dla ekipy)
+-- Profile: imię, nazwisko i zdjęcie widoczne dla ekipy
 create table if not exists public.profiles (
   id uuid primary key references auth.users on delete cascade,
-  name text not null check (char_length(name) between 1 and 40),
+  name text not null check (char_length(name) between 1 and 90),
+  first_name text check (char_length(first_name) <= 40),
+  last_name text check (char_length(last_name) <= 50),
+  avatar_path text,
   created_at timestamptz not null default now()
 );
+alter table public.profiles add column if not exists first_name text check (char_length(first_name) <= 40);
+alter table public.profiles add column if not exists last_name text check (char_length(last_name) <= 50);
+alter table public.profiles add column if not exists avatar_path text;
 
 -- Opublikowane treningi
 create table if not exists public.workouts (

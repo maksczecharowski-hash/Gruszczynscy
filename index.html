@@ -126,12 +126,32 @@ summary{font-weight:600;cursor:pointer;min-height:30px}
 .post-h b{font:700 22px/1.1 "Barlow Condensed",sans-serif}
 .post-h small{color:var(--mute);font-size:14px}
 .post .gym{display:inline-block;margin-top:4px;background:var(--acc);color:#fff;border-radius:999px;padding:2px 10px;font-size:14px;font-weight:600}
-.post img{width:100%;max-height:420px;object-fit:cover;border-radius:14px;margin-top:10px;background:var(--card)}
 .post ul{list-style:none;margin:10px 0 0;padding:0}
 .post li{padding:3px 0}
 .post li b{font-weight:600}
 .post .vol{color:var(--mute);font-size:14px;margin-top:6px}
 .post .del{margin-top:8px;color:var(--acc2)}
+body.locked{overflow:hidden}
+#gate{position:fixed;inset:0;z-index:20;overflow-y:auto;background:linear-gradient(var(--acc) 0 230px,var(--bg) 230px);padding:calc(28px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom))}
+#gate[hidden]{display:none}
+.g-in{max-width:460px;margin:0 auto}
+.g-brand{margin:0 0 18px;color:#fff;font:700 clamp(44px,13vw,64px)/1 "Barlow Condensed",sans-serif}
+.g-card{background:var(--bg);border-radius:18px;padding:18px;box-shadow:0 10px 40px rgb(0 0 0/.18);display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.g-card h1{flex:1 1 100%;margin:4px 0 0;font:700 32px/1.05 "Barlow Condensed",sans-serif}
+.g-card .seg{background:var(--card)}
+.pick{flex:1 1 100%;display:flex;gap:14px;align-items:center}
+.pick-l{flex:none;cursor:pointer}
+.pick-l img,.pick-0{width:96px;height:96px;border-radius:50%;object-fit:cover;display:grid;place-items:center;text-align:center;font-size:14px;font-weight:600;line-height:1.2}
+.pick-0{border:2.5px dashed var(--acc);color:var(--acc2);background:var(--card)}
+.pick .note{margin:2px 0 8px}
+.pick-b{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);font-weight:600;font-size:14px;color:var(--ink);cursor:pointer}
+.ava{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none;display:inline-grid;place-items:center;background:var(--acc);color:#fff;font-weight:600;font-size:15px}
+.ava.sm{width:24px;height:24px;font-size:11px;vertical-align:middle}
+.me .ava{width:36px;height:36px}
+.post-h{justify-content:flex-start!important;align-items:center!important;gap:10px!important;flex-wrap:nowrap!important}
+.post-h div{display:flex;flex-direction:column}
+.post .ph{width:100%;max-height:420px;object-fit:cover;border-radius:14px;margin-top:10px;background:var(--card)}
+.tp{display:flex!important;align-items:center;gap:6px;margin-top:4px}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
 </style>
 </head>
@@ -217,6 +237,7 @@ summary{font-weight:600;cursor:pointer;min-height:30px}
  </details>
  <p id="status" class="note" style="margin-top:14px"></p>
 </main>
+<div id="gate" hidden role="dialog" aria-modal="true" aria-label="Logowanie"></div>
 <div id="toast" hidden role="status"><span id="toast-t"></span><button id="toast-u">Cofnij</button></div>
 
 <script>
