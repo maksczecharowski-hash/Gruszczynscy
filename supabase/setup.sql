@@ -201,3 +201,6 @@ revoke all on public.push_subs from anon;
 create table if not exists public.app_secrets (k text primary key, v text not null);
 alter table public.app_secrets enable row level security;
 revoke all on public.app_secrets from anon, authenticated;
+
+-- Dystans dla biegania, roweru, pływania, spaceru
+alter table public.workouts add column if not exists distance_km numeric(6,2) check (distance_km > 0 and distance_km < 1000);

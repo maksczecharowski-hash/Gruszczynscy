@@ -113,6 +113,7 @@ button.post-h:disabled{cursor:default}
 .tm .btns .pri{background:var(--acc);border-color:var(--acc);color:#fff}
 .tm-pill{min-height:36px;padding:0 12px;border:0;border-radius:999px;background:var(--acc);color:#fff;font:700 18px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
 .tm-pill[hidden]{display:none}
+#pub-km-l[hidden]{display:none}
 .ai-row{flex:1 1 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .ai-row[hidden]{display:none}
 .ai-row button{min-height:48px;border-radius:12px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);font-weight:600;font-size:15px;padding:4px 8px;line-height:1.2}
@@ -417,6 +418,7 @@ body.locked{overflow:hidden}
    <form id="pub-f" autocomplete="off" hidden>
     <div class="grow"><span class="lbl2">Rodzaj treningu</span><div id="pub-kinds" class="kinds" role="radiogroup" aria-label="Rodzaj treningu"></div></div>
     <label>Czas (min)<input id="pub-dur" type="number" inputmode="numeric" min="1" max="600" placeholder="np. 90"></label>
+    <label id="pub-km-l" hidden>Dystans (km)<input id="pub-km" type="text" inputmode="decimal" maxlength="7" placeholder="np. 5,2"></label>
     <label class="grow">Siłownia / klub<input id="pub-gym" maxlength="80" placeholder="Stuknij i wybierz albo wpisz"></label>
     <label class="grow">Komentarz (opcjonalnie)<input id="pub-note" maxlength="500" placeholder="np. nowy rekord w przysiadzie"></label>
     <div class="grow pub-ph"><span class="lbl2">Zdjęcie (opcjonalnie)</span><label for="pub-photo" class="pick-b">Dodaj zdjęcie z treningu</label><input id="pub-photo" type="file" accept="image/*" hidden></div>

@@ -274,7 +274,7 @@ function postHTML(w, urls) {
     const img = w.photo_path && urls.get(w.photo_path), vid = w.video_path && urls.get(w.video_path);
     return `<article class="post">
       <button type="button" class="post-h" data-prof="${esc(w.user_id)}">${avatar(p, urls.get(p.avatar_path))}<div><b>${esc(name)}</b><small>${esc(when)}</small></div></button>
-      ${w.kind ? `<span class="kind">${esc(w.kind)}${w.duration_min ? ' · ' + (+w.duration_min) + ' min' : ''}</span>` : w.duration_min ? `<span class="kind">${+w.duration_min} min</span>` : ''}${w.gym ? `<span class="gym">${esc(w.gym)}</span>` : ''}
+      ${w.kind ? `<span class="kind">${esc(kindLabel(w))}</span>` : w.duration_min ? `<span class="kind">${+w.duration_min} min</span>` : ''}${w.gym ? `<span class="gym">${esc(w.gym)}</span>` : ''}
       ${w.note ? `<p style="margin:8px 0 0">${esc(w.note)}</p>` : ''}
       ${img ? `<img class="ph" src="${esc(img)}" alt="Zdjęcie z treningu: ${esc(name)}" loading="lazy">` : ''}
       ${vid ? `<video class="ph vid" src="${esc(vid)}#t=0.1" controls playsinline preload="metadata" aria-label="Filmik z treningu: ${esc(name)}"></video>` : ''}
@@ -376,9 +376,19 @@ document.addEventListener('submit', async e => {
 });
 
 // ---------- publikowanie treningu ----------
-const KINDS = ['Push', 'Pull', 'Legs', 'Upper', 'Lower', 'Full body', 'Klata', 'Plecy', 'Nogi', 'Barki', 'Ramiona', 'Cardio', 'Kickboxing', 'Boks', 'BJJ', 'Zapasy', 'MMA'];
+const KINDS = ['Push', 'Pull', 'Legs', 'Upper', 'Lower', 'Full body', 'Klata', 'Plecy', 'Nogi', 'Barki', 'Ramiona', 'Cardio', 'Kickboxing', 'Boks', 'BJJ', 'Zapasy', 'MMA', 'Bieganie', 'Rower', 'Pływanie', 'Spacer'];
+const DIST = ['Bieganie', 'Rower', 'Pływanie', 'Spacer', 'Cardio'];
+// opis aktywności: rodzaj · dystans · czas · tempo/prędkość
+function kindLabel(w, withKind = true) {
+  const km = +w.distance_km || 0, min = +w.duration_min || 0, parts = [withKind ? w.kind || '' : ''];
+  if (km) parts.push(f1(km) + ' km');
+  if (min) parts.push(min + ' min');
+  if (km && min && /^(Bieganie|Spacer)$/.test(w.kind)) { const p = min / km; parts.push(Math.floor(p) + ':' + String(Math.round((p % 1) * 60)).padStart(2, '0') + ' /km') }
+  if (km && min && w.kind === 'Rower') parts.push(f1(Math.round(km / (min / 60) * 10) / 10) + ' km/h');
+  return parts.filter(Boolean).join(' · ');
+}
 let pubKind = '';
-function renderPubKinds() { $('pub-kinds').innerHTML = KINDS.map(k => `<button type="button" role="radio" aria-checked="${k === pubKind}">${k}</button>`).join('') }
+function renderPubKinds() { $('pub-kinds').innerHTML = KINDS.map(k => `<button type="button" role="radio" aria-checked="${k === pubKind}">${k}</button>`).join(''); $('pub-km-l').hidden = !DIST.includes(pubKind) }
 $('pub-kinds').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; pubKind = pubKind === b.textContent ? '' : b.textContent; $('pub-msg').textContent = ''; renderPubKinds() });
 gymPicker($('pub-gym')); gymPicker($('pl-gym'));
 
@@ -421,6 +431,8 @@ $('pub-f').addEventListener('submit', async e => {
   const sets = K.sets(), day = K.day(), msg = $('pub-msg'), go = $('pub-go');
   if (!user) return;
   const kind = pubKind || null, dur = Math.round(+$('pub-dur').value) || null;
+  const km = DIST.includes(pubKind) ? Math.round(parseFloat(String($('pub-km').value).replace(',', '.')) * 100) / 100 || null : null;
+  if (km != null && !(km > 0 && km < 1000)) { msg.textContent = 'Dystans: wpisz liczbę kilometrów, np. 5,2.'; return }
   if (!sets.length && !kind) { msg.textContent = 'Wybierz rodzaj treningu albo zapisz serie powyżej.'; return }
   if (dur && (dur < 1 || dur > 600)) { msg.textContent = 'Czas treningu: od 1 do 600 minut.'; return }
   const gym = clean($('pub-gym').value) || null, note = $('pub-note').value.trim() || null;
@@ -433,6 +445,7 @@ $('pub-f').addEventListener('submit', async e => {
       if (!data) id = null; else { oldPhoto = data.photo_path; oldVideo = data.video_path }
     }
     const row = { done_on: day, gym: known || gym, note, kind, duration_min: dur };
+    if (km) row.distance_km = km;
     if (id) {
       const r = await sb.from('workouts').update(row).eq('id', id); if (r.error) throw r.error;
       const d = await sb.from('sets').delete().eq('workout_id', id); if (d.error) throw d.error;
@@ -463,7 +476,7 @@ $('pub-f').addEventListener('submit', async e => {
       if (oldVideo) await sb.storage.from('photos').remove([oldVideo]);
     }
     if (gym) LS.set('kis-gym', known || gym);
-    photoBlob = null; $('pub-photo').value = ''; $('pub-prev').hidden = true; videoFile = null; $('pub-video').value = ''; $('pub-vprev').hidden = true; $('pub-vprev').removeAttribute('src'); $('pub-note').value = ''; $('pub-dur').value = ''; pubKind = ''; if (gym) addKnownGyms([known || gym]);
+    photoBlob = null; $('pub-photo').value = ''; $('pub-prev').hidden = true; videoFile = null; $('pub-video').value = ''; $('pub-vprev').hidden = true; $('pub-vprev').removeAttribute('src'); $('pub-note').value = ''; $('pub-dur').value = ''; $('pub-km').value = ''; pubKind = ''; if (gym) addKnownGyms([known || gym]);
     msg.innerHTML = 'Opublikowano. Zobacz w zakładce <a href="#ekipa">Gruszczyńscy</a>.';
     if (isNew) sb.functions.invoke('notify', { body: { workout_id: id } }).catch(() => {});
     checkNewBadges().then(nw => { if (nw.length) { const p = document.createElement('p'); p.className = 'new-bd'; p.textContent = (nw.length > 1 ? 'Nowe odznaki: ' : 'Nowa odznaka: ') + nw.map(x => x.t).join(', ') + '! Zobacz w swoim profilu.'; msg.after(p); setTimeout(() => p.remove(), 12000) } });
@@ -675,7 +688,7 @@ const PF_PAGE = 10;
 let histN = 15, myW = null;
 async function loadMyWorkouts() {
   if (!(configured && user && me && sb)) return;
-  const r = await sb.from('workouts').select('id,done_on,kind,duration_min,gym').eq('user_id', user.id).order('done_on', { ascending: false }).limit(500);
+  const r = await sb.from('workouts').select('*').eq('user_id', user.id).order('done_on', { ascending: false }).limit(500);
   if (!r.error) { myW = r.data; renderHist() }
 }
 function renderHist() {
@@ -690,7 +703,7 @@ function renderHist() {
     const ex = [...new Map(l.map(x => [norm(x.ex), x.ex])).values()];
     const vol = l.reduce((a, x) => a + (+x.w || 0) * (+x.r || 0), 0);
     const title = ex.length ? ex.join(', ') : (w && w.kind) || 'Trening';
-    const info = [ex.length && w && w.kind ? w.kind : '', l.length ? `${l.length} ${serie(l.length)} · ${fmt(vol)} kg` : '', w && w.duration_min ? w.duration_min + ' min' : '', w && w.gym || ''].filter(Boolean);
+    const info = [w ? kindLabel(w, !!ex.length) : '', l.length ? `${l.length} ${serie(l.length)} · ${fmt(vol)} kg` : '', w && w.gym || ''].filter(Boolean);
     return `<button type="button" class="h-it${d === K.day() ? ' cur' : ''}" data-hday="${d}"><span class="h-d"><b>${dt.getDate()}</b>${esc(dt.toLocaleDateString('pl-PL', dt.getFullYear() === yr ? { month: 'short' } : { month: 'short', year: '2-digit' }))}</span><span class="h-b"><b>${esc(title)}</b><small>${info.map(esc).join(' · ')}</small></span>${pm[d] || w ? '<i class="h-pub">Opublikowany</i>' : ''}</button>`;
   }).join('') + (days.length > histN ? `<button type="button" id="h-more" class="again">Pokaż starsze (${days.length - histN})</button>` : '');
 }
