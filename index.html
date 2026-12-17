@@ -57,6 +57,16 @@ main.wrap{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 button.post-h,button.pl-who,button.tp{border:0;background:none;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
 button.post-h{display:flex;width:100%}
 button.post-h:disabled{cursor:default}
+#hist h2{margin-top:36px}
+.h-it{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:10px 0;min-height:60px;color:var(--ink)}
+.h-it.cur{background:var(--card);border-radius:10px;padding-inline:8px}
+.h-d{flex:none;width:54px;display:flex;flex-direction:column;align-items:center;font-size:12px;color:var(--mute);line-height:1.2}
+.h-d b{font:700 24px/1 "Barlow Condensed",sans-serif;color:var(--ink)}
+.h-b{flex:1;display:flex;flex-direction:column;gap:2px}
+.h-b b{font-weight:600;font-size:16px}
+.h-b small{color:var(--mute);font-size:14px}
+.h-pub{flex:none;font-style:normal;font-size:12px;font-weight:600;color:#fff;background:var(--acc);border-radius:999px;padding:3px 8px}
+.pf-more{margin-top:12px}
 .dnav button{background:rgb(255 255 255/.16);border:0;border-radius:10px;min-height:44px;min-width:44px;color:#fff;font-weight:600;padding:0 12px;font-size:17px}
 .dnav .dlabel{min-width:150px}
 .kc{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-top:18px}
@@ -291,6 +301,7 @@ body.locked{overflow:hidden}
    </form>
   </div>
   <datalist id="gymlist"></datalist>
+  <div id="hist"></div>
  </section>
 
  <section id="v-ekipa" hidden>
@@ -502,8 +513,8 @@ $('prev').onclick=()=>{day=shift(day,-1);render()};
 $('next').onclick=()=>{day=shift(day,1);render()};
 $('today').onclick=()=>{day=key(new Date());render()};
 
-function route(){const v={'#trening':'trening','#ekipa':'ekipa','#plan':'plan'}[location.hash]||'posilki';['posilki','trening','ekipa','plan'].forEach(x=>{$('v-'+x).hidden=x!==v;$('t-'+x).classList.toggle('on',x===v)});$('wk').hidden=v==='ekipa'||v==='plan';dispatchEvent(new CustomEvent('kis-view',{detail:v}))}
-window.KIS={key,day:()=>day,sets:()=>[...S.sets.values()].filter(s=>s.date===day).sort((a,b)=>a.t-b.t),esc,f1,fmt,parse};
+function route(){const v={'#trening':'trening','#ekipa':'ekipa','#plan':'plan'}[location.hash]||'posilki';['posilki','trening','ekipa','plan'].forEach(x=>{$('v-'+x).hidden=x!==v;$('t-'+x).classList.toggle('on',x===v)});$('wk').hidden=v!=='posilki';dispatchEvent(new CustomEvent('kis-view',{detail:v}))}
+window.KIS={key,allSets:()=>[...S.sets.values()],goto:d=>{day=d;render();scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})},day:()=>day,sets:()=>[...S.sets.values()].filter(s=>s.date===day).sort((a,b)=>a.t-b.t),esc,f1,fmt,parse};
 addEventListener('hashchange',route);route();
 fillCfg();render();
 

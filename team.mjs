@@ -192,8 +192,8 @@ async function afterAuth() {
   } catch { me = cached }
   if (!complete(me)) { renderProfileForm(true); return }
   profiles.set(me.id, me);
-  hideGate(); renderBar(); renderMeBtn(); renderPub(); planGate(); loaded = false; loadGyms();
-  sb.from('workouts').select('gym').not('gym', 'is', null).limit(500).then(r => r.data && addKnownGyms(r.data.map(x => x.gym.trim())));
+  hideGate(); renderBar(); renderMeBtn(); renderPub(); planGate(); loaded = false; loadGyms(); loadMyWorkouts();
+  sb.from('workouts').select('gym').not('gym', 'is', null).limit(500).then(r => r.data && addKnownGyms(r.data.filter(x => x.gym).map(x => x.gym.trim())));
   if (view === 'ekipa') loadFeed();
   if (view === 'plan') loadPlans();
 }
@@ -230,7 +230,7 @@ async function loadFeed() {
     ]);
     for (const r of [w, p, g, top]) if (r.error) throw r.error;
     profiles = new Map(p.data.map(x => [x.id, x]));
-    gyms = [...new Map(g.data.map(x => [norm(x.gym), x.gym.trim()])).values()].filter(Boolean);
+    gyms = [...new Map(g.data.filter(x => x.gym).map(x => [norm(x.gym), x.gym.trim()])).values()].filter(Boolean);
     const sel = $('team-gym'), cur = sel.value;
     sel.innerHTML = '<option value="">Wszystkie siłownie</option>' + gyms.map(x => `<option>${esc(x)}</option>`).join('');
     sel.value = gyms.includes(cur) ? cur : '';
@@ -291,7 +291,7 @@ $('team-feed').addEventListener('click', async e => {
   if (error) { b.textContent = errText(error); return }
   if (b.dataset.photo) await sb.storage.from('photos').remove([b.dataset.photo]);
   const m = pubMap(); for (const d in m) if (m[d] === b.dataset.del) setPub(d, null);
-  renderPub(); loadFeed();
+  renderPub(); loadFeed(); loadMyWorkouts();
 });
 $('team-ref').onclick = loadFeed;
 $('team-gym').onchange = loadFeed;
@@ -363,12 +363,12 @@ $('pub-f').addEventListener('submit', async e => {
     if (gym) LS.set('kis-gym', known || gym);
     photoBlob = null; $('pub-photo').value = ''; $('pub-prev').hidden = true; $('pub-note').value = ''; $('pub-dur').value = ''; pubKind = ''; if (gym) addKnownGyms([known || gym]);
     msg.innerHTML = 'Opublikowano. Zobacz w zakładce <a href="#ekipa">Gruszczyńscy</a>.';
-    renderPub(); loaded = false;
+    renderPub(); loaded = false; loadMyWorkouts();
   } catch (err) { msg.textContent = errText(err) }
   go.disabled = false;
 });
 
-addEventListener('kis-render', renderPub);
+addEventListener('kis-render', () => { renderPub(); renderHist() });
 addEventListener('kis-view', e => { view = e.detail; if (view === 'ekipa' && user && me && !loaded) loadFeed(); if (view === 'plan') loadPlans() });
 
 // ---------- kalendarz treningów ----------
@@ -501,6 +501,35 @@ $('pl-list').addEventListener('click', async e => {
   } catch (err) { b.disabled = false; b.textContent = errText(err) }
 });
 
+// ---------- historia treningów (w telefonie + opublikowane) ----------
+const PF_PAGE = 10;
+let histN = 15, myW = null;
+async function loadMyWorkouts() {
+  if (!(configured && user && me && sb)) return;
+  const r = await sb.from('workouts').select('id,done_on,kind,duration_min,gym').eq('user_id', user.id).order('done_on', { ascending: false }).limit(500);
+  if (!r.error) { myW = r.data; renderHist() }
+}
+function renderHist() {
+  const byDay = new Map(), wDay = new Map();
+  K.allSets().forEach(x => { if (!byDay.has(x.date)) byDay.set(x.date, []); byDay.get(x.date).push(x) });
+  (myW || []).forEach(w => { if (!wDay.has(w.done_on)) wDay.set(w.done_on, w) });
+  const pm = pubMap(), yr = new Date().getFullYear();
+  const days = [...new Set([...byDay.keys(), ...wDay.keys()])].sort().reverse();
+  if (!days.length) { $('hist').innerHTML = ''; return }
+  $('hist').innerHTML = '<h2>Historia treningów</h2>' + days.slice(0, histN).map(d => {
+    const l = byDay.get(d) || [], w = wDay.get(d), dt = K.parse(d);
+    const ex = [...new Map(l.map(x => [norm(x.ex), x.ex])).values()];
+    const vol = l.reduce((a, x) => a + (+x.w || 0) * (+x.r || 0), 0);
+    const title = ex.length ? ex.join(', ') : (w && w.kind) || 'Trening';
+    const info = [ex.length && w && w.kind ? w.kind : '', l.length ? `${l.length} ${serie(l.length)} · ${fmt(vol)} kg` : '', w && w.duration_min ? w.duration_min + ' min' : '', w && w.gym || ''].filter(Boolean);
+    return `<button type="button" class="h-it${d === K.day() ? ' cur' : ''}" data-hday="${d}"><span class="h-d"><b>${dt.getDate()}</b>${esc(dt.toLocaleDateString('pl-PL', dt.getFullYear() === yr ? { month: 'short' } : { month: 'short', year: '2-digit' }))}</span><span class="h-b"><b>${esc(title)}</b><small>${info.map(esc).join(' · ')}</small></span>${pm[d] || w ? '<i class="h-pub">Opublikowany</i>' : ''}</button>`;
+  }).join('') + (days.length > histN ? `<button type="button" id="h-more" class="again">Pokaż starsze (${days.length - histN})</button>` : '');
+}
+$('hist').addEventListener('click', e => {
+  if (e.target.closest('#h-more')) { histN += 15; renderHist(); return }
+  const b = e.target.closest('[data-hday]'); if (b) K.goto(b.dataset.hday);
+});
+
 // ---------- profil (panel z boku) ----------
 const sheet = $('sheet');
 function closeSheet() { sheet.hidden = true; document.body.classList.remove('locked') }
@@ -519,25 +548,39 @@ async function openProfile(uid) {
   try {
     const [pr, ws, st] = await Promise.all([
       sb.from('profiles').select('*').eq('id', uid).maybeSingle(),
-      sb.from('workouts').select('*,sets(exercise,weight,reps,position)').eq('user_id', uid).order('created_at', { ascending: false }).limit(10),
+      sb.from('workouts').select('*,sets(exercise,weight,reps,position)', { count: 'exact' }).eq('user_id', uid).order('done_on', { ascending: false }).order('created_at', { ascending: false }).range(0, PF_PAGE - 1),
       sb.from('sets').select('exercise,weight,reps').eq('user_id', uid).gt('weight', 0).order('weight', { ascending: false }).limit(500)
     ]);
     if (pr.error) throw pr.error;
     p = pr.data || p || who(uid);
     if (pr.data) { profiles.set(uid, pr.data); if (mine) { me = { ...me, ...pr.data }; LS.set('kis-me', JSON.stringify(me)) } }
-    const work = ws.data || [], urls = await signed([p.avatar_path, ...work.map(w => w.photo_path)]);
+    const work = ws.data || [], total = ws.count != null ? ws.count : work.length, urls = await signed([p.avatar_path, ...work.map(w => w.photo_path)]);
     const best = new Map();
     (st.data || []).forEach(r => { const k = norm(r.exercise), b = best.get(k); if (!b || +r.weight > +b.weight) best.set(k, r) });
     const recs = [...best.values()].sort((a, b) => b.weight - a.weight).slice(0, 6);
     const upd = p.body_updated_at ? new Date(p.body_updated_at).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
     const stat = (l, v) => `<div><span>${l}</span><b>${v}</b></div>`;
     body.innerHTML = `<div class="pf-h">${avatar(p, urls.get(p.avatar_path), 'xl')}<h2>${esc(fullName(p))}</h2></div>
-      <div class="pf-stats">${stat('Waga', p.weight_kg != null ? f1(+p.weight_kg) + ' kg' : '–')}${stat('Wzrost', p.height_cm != null ? (+p.height_cm) + ' cm' : '–')}${stat('Treningi', work.length >= 10 ? '10+' : work.length)}</div>
+      <div class="pf-stats">${stat('Waga', p.weight_kg != null ? f1(+p.weight_kg) + ' kg' : '–')}${stat('Wzrost', p.height_cm != null ? (+p.height_cm) + ' cm' : '–')}${stat('Treningi', total)}</div>
       ${upd ? `<p class="note" style="margin:6px 0 0">Waga i wzrost zaktualizowane ${esc(upd)}</p>` : ''}
       ${mine ? '<div class="btns pf-act"><button type="button" class="pri" id="pf-edit">Edytuj profil</button><button type="button" id="pf-out">Wyloguj</button></div>' : ''}
       ${recs.length ? '<h3 style="margin-top:22px">Rekordy</h3><div class="tops">' + recs.map(r => `<div>${esc(r.exercise)}<b>${f1(+r.weight)} kg × ${+r.reps}</b></div>`).join('') + '</div>' : ''}
-      <h3 style="margin-top:22px">Ostatnie treningi</h3>
-      ${work.length ? work.map(w => postHTML(w, urls)).join('') : '<p class="empty">Brak opublikowanych treningów.</p>'}`;
+      <h3 style="margin-top:22px">Historia treningów</h3>
+      <div id="pf-list">${work.length ? work.map(w => postHTML(w, urls)).join('') : '<p class="empty">Brak opublikowanych treningów.</p>'}</div>
+      ${total > work.length ? `<button type="button" class="again pf-more" id="pf-more">Pokaż starsze (${total - work.length})</button>` : ''}`;
+    let shown = work.length;
+    const more = $('pf-more');
+    if (more) more.onclick = async () => {
+      more.disabled = true; more.textContent = 'Ładuję…';
+      const r = await sb.from('workouts').select('*,sets(exercise,weight,reps,position)').eq('user_id', uid).order('done_on', { ascending: false }).order('created_at', { ascending: false }).range(shown, shown + PF_PAGE - 1);
+      if (r.error) { more.textContent = errText(r.error); more.disabled = false; return }
+      const u2 = await signed(r.data.map(w => w.photo_path));
+      $('pf-list').insertAdjacentHTML('beforeend', r.data.map(w => postHTML(w, u2)).join(''));
+      $('pf-list').querySelectorAll('.post-h').forEach(b => { b.removeAttribute('data-prof'); b.disabled = true });
+      $('pf-list').querySelectorAll('.del').forEach(b => b.remove());
+      shown += r.data.length;
+      if (shown >= total || !r.data.length) more.remove(); else { more.disabled = false; more.textContent = `Pokaż starsze (${total - shown})` }
+    };
     if (mine) {
       $('pf-edit').onclick = () => { closeSheet(); renderProfileForm(false) };
       $('pf-out').onclick = () => { closeSheet(); sb.auth.signOut() };
@@ -550,7 +593,7 @@ async function openProfile(uid) {
 // ---------- start ----------
 let busy = false; // trwa zakładanie konta: profil zapisuje formularz, nie zdarzenie logowania
 async function start() {
-  renderBar(); renderPub(); planGate();
+  renderBar(); renderPub(); planGate(); renderHist();
   if (!configured) return;
   showGate('<div class="g-card"><p class="note">Ładowanie…</p></div>');
   const { createClient } = await import('./supabase.mjs');
@@ -563,7 +606,7 @@ async function start() {
     if (!user && !was && ev !== 'INITIAL_SESSION') return; // np. nieudane logowanie: formularz zostaje z komunikatem
     setTimeout(() => {
       if (user) afterAuth();
-      else { mode = 'login'; me = null; myAvatar = ''; closeSheet(); renderMeBtn(); LS.set('kis-me', null); renderBar(); renderPub(); $('team-feed').innerHTML = ''; $('team-top').innerHTML = ''; plans = []; $('pl-list').innerHTML = ''; planGate(); renderLogin() }
+      else { mode = 'login'; me = null; myAvatar = ''; myW = null; renderHist(); closeSheet(); renderMeBtn(); LS.set('kis-me', null); renderBar(); renderPub(); $('team-feed').innerHTML = ''; $('team-top').innerHTML = ''; plans = []; $('pl-list').innerHTML = ''; planGate(); renderLogin() }
     }, 0);
   });
 }
