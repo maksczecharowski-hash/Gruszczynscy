@@ -57,6 +57,24 @@ main.wrap{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 button.post-h,button.pl-who,button.tp{border:0;background:none;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
 button.post-h{display:flex;width:100%}
 button.post-h:disabled{cursor:default}
+.scan-btn{flex:1 1 100%;display:flex;align-items:center;justify-content:center;gap:10px;min-height:52px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:600;font-size:16px}
+.sc-msg{background:var(--bg);border-radius:10px;padding:8px 10px;color:var(--ink)}
+#prod{flex:1 1 100%;display:flex;flex-direction:column;gap:6px;border:2px solid var(--acc);border-radius:12px;padding:12px;background:var(--bg)}
+#prod[hidden]{display:none}
+#prod b{font-size:17px}
+#prod span{font-size:14px;color:var(--mute)}
+#scan{position:fixed;inset:0;background:#000;z-index:20;display:flex;align-items:center;justify-content:center;padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
+#scan[hidden]{display:none}
+.scan-in{width:100%;max-width:520px;display:flex;flex-direction:column;gap:12px;color:#fff}
+.vid{position:relative;border-radius:16px;overflow:hidden;background:#111;aspect-ratio:3/4;max-height:55vh}
+.vid video{width:100%;height:100%;object-fit:cover;display:block}
+.vid i{position:absolute;left:8%;right:8%;top:36%;bottom:36%;border:3px solid #fff;border-radius:12px;box-shadow:0 0 0 999px rgb(0 0 0/.35)}
+#scan-t{margin:0;text-align:center}
+.scan-alt{align-self:center;color:#fff;text-decoration:underline;font-size:15px;padding:8px;cursor:pointer}
+#scan-f{display:flex;gap:8px}
+#scan-f input{background:#1b1c1f;color:#fff;border-color:#333}
+#scan-f button,#scan-x{min-height:46px;border-radius:10px;border:0;padding:0 16px;font-weight:600;background:var(--acc);color:#fff;flex:none}
+#scan-x{background:#2a2b2f}
 #hist h2{margin-top:36px}
 .h-it{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:10px 0;min-height:60px;color:var(--ink)}
 .h-it.cur{background:var(--card);border-radius:10px;padding-inline:8px}
@@ -296,6 +314,9 @@ body.locked{overflow:hidden}
  <div id="install" class="card" hidden><p id="install-t"></p><button id="install-go" class="pri" hidden>Zainstaluj</button><button id="install-x">Później</button></div>
  <section id="v-posilki">
   <form id="mf" class="card" autocomplete="off">
+   <button type="button" id="scan-btn" class="scan-btn"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 8v8M10 8v8M13 8v8M16.5 8v8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Skanuj kod kreskowy produktu</button>
+   <p id="sc-msg" class="note sc-msg" role="status"></p>
+   <div id="prod" hidden><b id="prod-n"></b><span id="prod-i"></span><label>Ile gramów zjadłeś<input id="p-g" type="number" inputmode="decimal" min="0" step="any"></label></div>
    <label class="grow">Produkt lub danie<input id="m-name" required placeholder="np. owsianka z bananem, 200 g kurczaka"></label>
    <label>kcal<input id="m-kcal" type="number" inputmode="decimal" min="0" step="any" required></label>
    <label>Białko g<input id="m-p" type="number" inputmode="decimal" min="0" step="any"></label>
@@ -388,6 +409,13 @@ body.locked{overflow:hidden}
  <p id="status" class="note" style="margin-top:14px"></p>
 </main>
 <div id="gate" hidden role="dialog" aria-modal="true" aria-label="Logowanie"></div>
+<div id="scan" hidden role="dialog" aria-modal="true" aria-label="Skaner kodów"><div class="scan-in">
+ <div class="vid"><video id="scan-v" playsinline muted autoplay></video><i></i></div>
+ <p id="scan-t">Nakieruj aparat na kod kreskowy</p>
+ <label class="scan-alt" for="scan-photo">Nie działa? Zrób zdjęcie kodu</label><input id="scan-photo" type="file" accept="image/*" capture="environment" hidden>
+ <form id="scan-f" autocomplete="off"><input id="scan-code" inputmode="numeric" placeholder="albo wpisz numer spod kodu" aria-label="Numer kodu kreskowego"><button>Szukaj</button></form>
+ <button id="scan-x" type="button">Zamknij</button>
+</div></div>
 <div id="sheet" hidden role="dialog" aria-modal="true" aria-label="Profil"><div class="sh-in"><button id="sh-x" type="button" class="sh-x" aria-label="Zamknij">✕</button><div id="sh-body"></div></div></div>
 <div id="toast" hidden role="status"><span id="toast-t"></span><button id="toast-u">Cofnij</button></div>
 
@@ -602,5 +630,6 @@ if('serviceWorker' in navigator){
 }
 </script>
 <script type="module" src="team.mjs"></script>
+<script type="module" src="scanner.mjs"></script>
 </body>
 </html>
