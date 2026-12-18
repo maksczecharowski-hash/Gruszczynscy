@@ -194,6 +194,19 @@ html{scroll-padding-top:110px}
 .media-b{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:8px;min-height:50px;border-radius:12px;border:1.5px dashed #3a3b40;color:var(--ink);font-weight:600;font-size:15px;cursor:pointer;text-align:center;padding:4px 8px}
 .media-b svg{color:var(--acc);flex:none}
 .media-b.on{border-style:solid;border-color:var(--acc);background:rgb(255 90 54/.12)}
+#splash{position:fixed;inset:0;z-index:100;background:#111214;display:grid;place-items:center;cursor:pointer}
+#splash .sp-in{display:flex;flex-direction:column;align-items:center;gap:18px}
+#splash .sp-w{font:700 clamp(52px,15vw,84px)/1 "Barlow Condensed","Arial Narrow",sans-serif;color:#ff5a36;letter-spacing:.01em;display:flex;text-shadow:0 0 40px rgb(255 90 54/.35)}
+#splash .sp-w span{display:inline-block;opacity:0;transform:translateY(38px) scale(.9);animation:spIn .55s cubic-bezier(.2,.9,.3,1.25) forwards;animation-delay:calc(var(--i) * 55ms + 120ms)}
+#splash .sp-bar{width:min(220px,60vw);height:4px;border-radius:2px;background:#2a2b30;overflow:hidden}
+#splash .sp-bar i{display:block;height:100%;width:0;background:#ff5a36;border-radius:2px;animation:spBar 1.6s .5s ease-in-out forwards}
+#splash.out{animation:spOut .6s ease-in forwards}
+#splash.out .sp-w{animation:spZoom .6s ease-in forwards}
+@keyframes spIn{to{opacity:1;transform:none}}
+@keyframes spBar{to{width:100%}}
+@keyframes spOut{to{opacity:0;visibility:hidden}}
+@keyframes spZoom{to{transform:scale(1.35);filter:blur(10px);letter-spacing:.08em}}
+@media(prefers-reduced-motion:reduce){#splash .sp-w span{animation:none;opacity:1;transform:none}#splash .sp-bar i{animation:none;width:100%}#splash.out,#splash.out .sp-w{animation:spOut .3s forwards}}
 .ai-row{flex:1 1 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .ai-row[hidden]{display:none}
 .ai-row button{min-height:48px;border-radius:12px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);font-weight:600;font-size:15px;padding:4px 8px;line-height:1.2}
@@ -436,6 +449,8 @@ body.locked{overflow:hidden}
 </style>
 </head>
 <body>
+<div id="splash" aria-hidden="true"><div class="sp-in"><div class="sp-w"><span style="--i:0">G</span><span style="--i:1">r</span><span style="--i:2">u</span><span style="--i:3">s</span><span style="--i:4">z</span><span style="--i:5">c</span><span style="--i:6">z</span><span style="--i:7">y</span><span style="--i:8">ń</span><span style="--i:9">s</span><span style="--i:10">c</span><span style="--i:11">y</span></div><div class="sp-bar"><i></i></div></div></div>
+<script>{const sp=document.getElementById('splash');let gone=false;const go=()=>{if(gone)return;gone=true;sp.classList.add('out');setTimeout(()=>sp.remove(),650)};setTimeout(go,matchMedia('(prefers-reduced-motion: reduce)').matches?900:2300);sp.addEventListener('click',go)}</script>
 <header class="hdr">
  <div class="wrap top">
   <div class="hello"><span id="hdr-date"></span><b id="hello" class="brand">Gruszczyńscy</b></div>
