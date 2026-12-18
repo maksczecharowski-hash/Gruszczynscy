@@ -472,6 +472,29 @@ summary{font-weight:600;cursor:pointer;min-height:30px}
 .gchs:empty{display:none}
 .gch{display:inline-flex;align-items:center;gap:2px;background:rgb(255 90 54/.15);border:1.5px solid var(--acc);border-radius:999px;padding:0 2px 0 12px;font-weight:600;font-size:14px;min-height:36px}
 .gch button{width:32px;height:32px;border:0;background:none;color:var(--ink);font-size:18px;border-radius:50%}
+.map-b{align-self:flex-end;display:inline-flex;align-items:center;gap:6px;margin-top:6px;min-height:36px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);color:var(--acc2);font-weight:600;font-size:14px;cursor:pointer}
+#gm{position:fixed;inset:0;z-index:40;background:var(--bg);display:flex;flex-direction:column}
+#gm[hidden]{display:none}
+.gm-top{display:flex;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:var(--bg);z-index:2}
+.gm-top input{flex:1}
+.gm-x{flex:none;width:46px;height:46px;border-radius:50%;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:18px}
+#gm-map{flex:1;min-height:0;background:#1a1b1e}
+.gm-leg{position:absolute;left:10px;top:calc(72px + env(safe-area-inset-top));z-index:500;display:flex;gap:10px;background:rgb(17 18 20/.85);border-radius:999px;padding:6px 12px;font-size:12px;color:var(--mute)}
+.gm-leg span{display:flex;align-items:center;gap:5px}
+.gm-leg .d{display:inline-block;width:10px;height:10px;border-radius:50%;background:#cfd0d4}
+.gm-leg .d.mine{background:#ff5a36}.gm-leg .d.team{background:#ffb199}
+.gm-loc{position:absolute;right:10px;top:calc(72px + env(safe-area-inset-top));z-index:500;width:46px;height:46px;border-radius:50%;border:0;background:var(--card);color:var(--ink);box-shadow:0 4px 14px rgb(0 0 0/.4)}
+.gm-loc.busy{color:var(--acc)}
+.gm-card{background:var(--card);padding:14px 16px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--line);z-index:2}
+.gm-card .note{margin:0}
+.gm-sel b{display:block;font:700 22px/1.15 "Barlow Condensed",sans-serif}
+.gm-sel small{display:block;color:var(--mute);font-size:14px;margin-top:2px}
+.gm-tag{display:inline-block;margin-top:6px;background:rgb(255 90 54/.15);color:var(--acc2);border-radius:999px;padding:3px 10px;font-size:13px;font-weight:600}
+.gm-pick{width:100%;min-height:50px;margin-top:12px;border:0;border-radius:12px;background:var(--acc);color:#fff;font-weight:700;font-size:16px}
+#gm .leaflet-container{background:#1a1b1e;font:inherit}
+#gm .leaflet-control-attribution{background:rgb(17 18 20/.7);color:var(--mute);font-size:10px}
+#gm .leaflet-control-attribution a{color:var(--mute)}
+#gm .leaflet-bar a{background:var(--card);color:var(--ink);border-color:var(--line);width:40px;height:40px;line-height:40px}
 .tops{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:14px 0 6px}
 .tops div{background:var(--card);border-radius:12px;padding:10px 12px;font-size:14px;color:var(--mute)}
 .tops b{display:block;color:var(--ink);font:700 24px/1.1 "Barlow Condensed",sans-serif}

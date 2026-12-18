@@ -2,18 +2,19 @@
 // Lista siłowni i klubów sportów walki w Warszawie pochodzi z OpenStreetMap (pobierana raz, zapamiętywana na 30 dni).
 
 const FIXED = [
-  { n: 'Skra', a: 'Warszawa' },
-  { n: 'Copacabana', a: 'Warszawa' },
-  { n: 'Zdrofit Europlex', a: 'Centrum Europlex, Mokotów' },
-  { n: 'Zdrofit Zawady', a: 'Wilanów, Zawady' },
-  { n: 'Zdrofit Total', a: 'Aleja Rzeczypospolitej 14, Wilanów' },
-  { n: 'Zdrofit Nałęczowska', a: 'ul. Nałęczowska' }
+  { n: 'Skra', a: 'Warszawa', m: [['skra']] },
+  { n: 'Copacabana', a: 'Warszawa', m: [['copacabana']] },
+  { n: 'Zdrofit Europlex', a: 'Centrum Europlex, Mokotów', m: [['zdrofit', 'europlex'], ['zdrofit', 'pulawska 17']] },
+  { n: 'Zdrofit Zawady', a: 'Wilanów, Zawady', m: [['zdrofit', 'zawady']] },
+  { n: 'Zdrofit Total', a: 'Aleja Rzeczypospolitej 14, Wilanów', m: [['zdrofit', 'rzeczypospolitej 14']] },
+  { n: 'Zdrofit Nałęczowska', a: 'ul. Nałęczowska', m: [['zdrofit', 'naleczowsk']] }
 ];
+// m: słowa, po których szukamy tej siłowni na mapie OSM (żeby mieć jej położenie)
 // Poprawki nazw z mapy: [fragment nazwy, fragment adresu] -> nowa nazwa
 const RENAME = [
   [['zdrofit', 'rzeczypospolitej 14'], 'Zdrofit Total']
 ];
-const KEY = 'kis-gyms-osm', MAX_AGE = 30 * 864e5;
+const KEY = 'kis-gyms-osm2', MAX_AGE = 30 * 864e5;
 const Q = `[out:json][timeout:30];
 area["wikidata"="Q270"]->.w;
 (
@@ -49,7 +50,8 @@ async function fetchOsm() {
         const a = [street, tg['addr:suburb'] || tg['addr:district'] || tg['addr:quarter']].filter(Boolean).join(', ');
         const k = fold(n + '|' + street);
         if (seen.has(k)) continue;
-        seen.add(k); out.push({ n: n.slice(0, 70), a: a.slice(0, 80) });
+        const lat = e.lat ?? (e.center && e.center.lat), lon = e.lon ?? (e.center && e.center.lon);
+        seen.add(k); out.push({ n: n.slice(0, 70), a: a.slice(0, 80), ...(lat ? { lat: +lat.toFixed(6), lon: +lon.toFixed(6) } : {}) });
       }
       out.sort((x, y) => x.n.localeCompare(y.n, 'pl'));
       if (out.length) { osm = out; LS.set(KEY, JSON.stringify({ t: Date.now(), g: out })); return }
@@ -69,9 +71,16 @@ export function addKnownGyms(names) {
 }
 
 function all() {
-  const list = [...FIXED], seen = new Set(FIXED.map(g => fold(g.n)));
+  const used = new Set();
+  const list = FIXED.map(f => {
+    const g = (osm || []).find(o => o.lat && f.m.some(ws => { const h = fold(o.n + ' ' + o.a); return ws.every(w => h.includes(w)) }));
+    if (g) used.add(g);
+    return g ? { n: f.n, a: f.a, lat: g.lat, lon: g.lon } : { n: f.n, a: f.a };
+  });
+  const seen = new Set(FIXED.map(g => fold(g.n)));
   for (const n of extra) if (!seen.has(fold(n))) { list.push({ n, a: 'dodana przez ekipę' }); seen.add(fold(n)) }
   for (const g of osm || []) {
+    if (used.has(g)) continue;
     const h = fold(g.n + ' ' + g.a), r = RENAME.find(([ws]) => ws.every(w => h.includes(w)));
     const n = r ? r[1] : g.n;
     if (seen.has(fold(n))) continue;
@@ -129,7 +138,29 @@ export function listPicker(input, opts) {
   input.addEventListener('blur', () => setTimeout(close, 150));
 }
 
+// --- mapa ---
+let mine = new Map(), team = new Set();
+export function setMyGyms(names) { mine = new Map(); for (const n of names) if (n) mine.set(fold(n), (mine.get(fold(n)) || 0) + 1) }
+export function mapGyms() {
+  const list = all().filter(g => g.lat), cnt = new Map();
+  for (const g of list) cnt.set(fold(g.n), (cnt.get(fold(g.n)) || 0) + 1);
+  const ext = new Set(extra.map(fold));
+  return list.map(g => {
+    const dup = cnt.get(fold(g.n)) > 1 && g.a, label = dup ? `${g.n}, ${g.a.split(',')[0]}` : g.n;
+    return { ...g, label, visits: mine.get(fold(label)) || mine.get(fold(g.n)) || 0, team: ext.has(fold(label)) || ext.has(fold(g.n)) };
+  });
+}
+export const gymsReady = () => !!osm;
+
 export function gymPicker(input) {
+  const mb = document.createElement('button');
+  mb.type = 'button'; mb.className = 'map-b'; mb.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Wybierz na mapie';
+  mb.addEventListener('click', async e => {
+    e.preventDefault();
+    const { openGymMap } = await import('./gymmap.mjs');
+    openGymMap(name => { input.value = name; for (const t of ['input', 'change']) input.dispatchEvent(new Event(t, { bubbles: true })) });
+  });
+  input.parentElement.appendChild(mb);
   listPicker(input, {
     items: all,
     newWord: 'nowej siłowni',

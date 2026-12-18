@@ -1,7 +1,7 @@
 // Ekipa: konta (imię, nazwisko, zdjęcie), wspólne treningi (Supabase).
 // Kalorie zostają tylko w telefonie.
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
-import { gymPicker, loadGyms, addKnownGyms, listPicker } from './gyms.mjs';
+import { gymPicker, loadGyms, addKnownGyms, listPicker, setMyGyms } from './gyms.mjs';
 import { openAdvisor } from './advisor.mjs';
 
 const $ = i => document.getElementById(i);
@@ -927,7 +927,7 @@ let histN = 15, myW = null;
 async function loadMyWorkouts() {
   if (!(configured && user && me && sb)) return;
   const r = await sb.from('workouts').select('*').eq('user_id', user.id).order('done_on', { ascending: false }).limit(500);
-  if (!r.error) { myW = r.data; renderHist() }
+  if (!r.error) { myW = r.data; setMyGyms(myW.map(w => w.gym)); renderHist() }
 }
 function renderHist() {
   const byDay = new Map(), wDay = new Map();
