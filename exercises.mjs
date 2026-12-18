@@ -33,7 +33,7 @@ function items() {
     if (!o || (s.date + String(s.t).padStart(15, '0')) > (o.date + String(o.t).padStart(15, '0'))) last.set(k, s);
   }
   const mine = [...last.values()].sort((a, b) => (b.date + String(b.t).padStart(15, '0')).localeCompare(a.date + String(a.t).padStart(15, '0')))
-    .map(s => ({ n: s.ex, a: 'Twoje · ostatnio ' + (+s.w ? f1(s.w) + ' kg' : 'bez obc.') + ' × ' + (+s.r || 0) }));
+    .map(s => { const c = LIST.find(x => fold(x.n) === fold(s.ex)); return { n: s.ex, a: 'Twoje · ostatnio ' + (+s.w ? f1(s.w) + ' kg' : 'bez obc.') + ' × ' + (+s.r || 0), k: c ? c.a + ' ' + c.k : '' } });
   const seen = new Set(mine.map(x => fold(x.n)));
   return [...mine, ...LIST.filter(x => !seen.has(fold(x.n)))];
 }

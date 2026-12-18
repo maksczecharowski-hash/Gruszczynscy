@@ -218,17 +218,18 @@ function renderMeBtn() {
 
 // ---------- feed ----------
 async function loadFeed() {
-  if (!user || !me) { $('team-feed').innerHTML = ''; $('team-top').innerHTML = ''; return }
+  if (!user || !me) { $('team-feed').innerHTML = ''; $('team-top').innerHTML = ''; $('rank').innerHTML = ''; return }
   $('team-feed').innerHTML = '<p class="empty">Ładuję treningi ekipy…</p>';
   try {
     const gym = $('team-gym').value;
     let q = sb.from('workouts').select('*,sets(exercise,weight,reps,position)').order('created_at', { ascending: false }).limit(40);
     if (gym) q = q.eq('gym', gym);
-    const [w, p, g, top] = await Promise.all([
+    const [w, p, g, top, rk] = await Promise.all([
       q,
       sb.from('profiles').select('*'),
       sb.from('workouts').select('gym').not('gym', 'is', null).order('created_at', { ascending: false }).limit(300),
-      sb.from('sets').select('exercise,weight,reps,user_id').gt('weight', 0).order('weight', { ascending: false }).limit(1000)
+      sb.from('sets').select('exercise,weight,reps,user_id').gt('weight', 0).order('weight', { ascending: false }).limit(1000),
+      sb.from('workouts').select('user_id,done_on,duration_min,sets(weight,reps)').gte('done_on', weekStart()).limit(1000)
     ]);
     for (const r of [w, p, g, top]) if (r.error) throw r.error;
     profiles = new Map(p.data.map(x => [x.id, x]));
@@ -238,6 +239,7 @@ async function loadFeed() {
     sel.value = gyms.includes(cur) ? cur : '';
     addKnownGyms(gyms);
     const urls = await signed([...w.data.map(x => x.photo_path), ...w.data.map(x => x.video_path), ...p.data.map(x => x.avatar_path)]);
+    rankRows = rk.error ? null : rk.data; rankUrls = urls; renderRank();
     renderTop(top.data, urls);
     renderFeed(w.data, urls);
     fillRx(w.data.map(x => x.id));
@@ -246,6 +248,55 @@ async function loadFeed() {
 }
 const who = id => profiles.get(id) || { first_name: '?', last_name: '', name: 'Ktoś z ekipy' };
 const fullName = p => p.first_name ? `${p.first_name} ${p.last_name || ''}`.trim() : (p.name || 'Ktoś z ekipy');
+
+// ---------- ranking tygodnia (pon–nd) ----------
+const dkey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function weekStart(d = new Date()) { const x = new Date(d); x.setHours(12, 0, 0, 0); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return dkey(x) }
+let rankRows = null, rankUrls = new Map(), rankBy = LS.get('kis-rank-by') || 'n';
+const plural = (n, a, b, c) => n === 1 ? a : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? b : c;
+function renderRank() {
+  const box = $('rank');
+  if (!rankRows || !user) { box.innerHTML = ''; return }
+  const ws = weekStart(), by = new Map();
+  for (const w of rankRows) {
+    if (!w.done_on || w.done_on < ws) continue;
+    const o = by.get(w.user_id) || { id: w.user_id, n: 0, days: new Set(), vol: 0, min: 0 };
+    o.n++; o.days.add(w.done_on); o.min += +w.duration_min || 0;
+    for (const s of w.sets || []) o.vol += (+s.weight || 0) * (+s.reps || 0);
+    by.set(w.user_id, o);
+  }
+  const val = o => rankBy === 'v' ? o.vol : o.n;
+  const list = [...by.values()].filter(o => val(o) > 0).sort((a, b) => val(b) - val(a) || b.days.size - a.days.size || b.min - a.min);
+  const left = 7 - ((new Date().getDay() + 6) % 7) - 1;
+  const top = list.length ? val(list[0]) : 0;
+  const medal = ['👑', '🥈', '🥉'];
+  const fmtV = o => rankBy === 'v'
+    ? `${o.vol >= 10000 ? f1(o.vol / 1000) + ' t' : Math.round(o.vol).toLocaleString('pl-PL') + ' kg'}<small>${o.n} ${plural(o.n, 'trening', 'treningi', 'treningów')}</small>`
+    : `${o.n}<small>${plural(o.n, 'trening', 'treningi', 'treningów')}${o.min ? ' · ' + o.min + ' min' : ''}</small>`;
+  let pos = 0, prev = null;
+  const rows = list.slice(0, 15).map((o, i) => {
+    if (val(o) !== prev) { pos = i + 1; prev = val(o) }
+    const p = who(o.id);
+    return `<li class="${o.id === user.id ? 'rk-me ' : ''}r${pos}"><span class="pos">${pos <= 3 ? medal[pos - 1] : pos}</span>
+     <button type="button" class="tp" data-prof="${esc(o.id)}">${avatar(p, rankUrls.get(p.avatar_path), 'sm')}<span>${esc(o.id === user.id ? 'Ty' : fullName(p))}<div class="rk-bar"><i style="width:${Math.max(4, Math.round(val(o) / top * 100))}%"></i></div></span></button>
+     <span class="val">${fmtV(o)}</span></li>`;
+  }).join('');
+  const mine = list.findIndex(o => o.id === user.id);
+  const foot = mine < 0 ? (list.length ? 'Ty jeszcze nic w tym tygodniu. Wpadnij na trening i wskakuj do tabeli.' : 'Nikt jeszcze nie trenował w tym tygodniu. Pierwszy trening = korona.')
+    : left > 0 ? `Tydzień kończy się w niedzielę, ${left === 1 ? 'został 1 dzień' : 'zostały ' + left + ' dni'}.` : 'Ostatni dzień tygodnia. W poniedziałek tabela startuje od zera.';
+  box.innerHTML = `<div class="card rank"><h3>Ranking tygodnia <span>${esc(weekLabel(ws))}</span></h3>
+   <div class="seg" id="rank-by"><button type="button" data-rb="n" class="${rankBy === 'n' ? 'on' : ''}">Treningi</button><button type="button" data-rb="v" class="${rankBy === 'v' ? 'on' : ''}">Tonaż</button></div>
+   ${rows ? `<ol class="rk">${rows}</ol>` : ''}<p class="note">${esc(foot)}${rankBy === 'v' ? ' Tonaż to suma: ciężar × powtórzenia ze wszystkich serii.' : ''}</p></div>`;
+}
+function weekLabel(ws) {
+  const a = new Date(ws + 'T12:00'), b = new Date(a); b.setDate(a.getDate() + 6);
+  const d = x => `${x.getDate()}.${String(x.getMonth() + 1).padStart(2, '0')}`;
+  return `${d(a)}–${d(b)}`;
+}
+$('rank').addEventListener('click', e => {
+  const b = e.target.closest('[data-rb]'); if (!b) return;
+  rankBy = b.dataset.rb; LS.set('kis-rank-by', rankBy); renderRank();
+});
 
 function renderTop(rows, urls) {
   const best = new Map(), count = new Map();
@@ -874,7 +925,7 @@ $('ai-text-btn').onclick = () => {
 };
 
 // ---------- automatyczna kopia w chmurze (prywatna, tylko właściciel) ----------
-const EMPTY = () => ({ meals: [], sets: [], cfg: {}, del: {} });
+const EMPTY = () => ({ meals: [], sets: [], weights: [], cfg: {}, del: {} });
 const ts = x => +(x && (x.u || x.t)) || 0;
 function mergeData(a, b) {
   const del = { ...(a.del || {}) };
@@ -887,10 +938,10 @@ function mergeData(a, b) {
   const old = Date.now() - 180 * 864e5;
   for (const k in del) if (del[k] < old) delete del[k];
   const ca = a.cfg || {}, cb = b.cfg || {};
-  return { meals: pick(a.meals, b.meals), sets: pick(a.sets, b.sets), cfg: (+cb.u || 0) > (+ca.u || 0) ? cb : (Object.keys(ca).length ? ca : cb), del };
+  return { meals: pick(a.meals, b.meals), sets: pick(a.sets, b.sets), weights: pick(a.weights, b.weights), cfg: (+cb.u || 0) > (+ca.u || 0) ? cb : (Object.keys(ca).length ? ca : cb), del };
 }
 const byId = (x, y) => String(x.id).localeCompare(String(y.id));
-const canon = d => JSON.stringify([[...(d.meals || [])].sort(byId), [...(d.sets || [])].sort(byId), d.cfg || {}, Object.entries(d.del || {}).sort()]);
+const canon = d => JSON.stringify([[...(d.meals || [])].sort(byId), [...(d.sets || [])].sort(byId), [...(d.weights || [])].sort(byId), d.cfg || {}, Object.entries(d.del || {}).sort()]);
 let syncing = false, syncAgain = false, syncTimer = null, syncErr = '', lastPull = 0;
 function showSyncState() {
   const el = $('sync-st'); if (!el) return;
