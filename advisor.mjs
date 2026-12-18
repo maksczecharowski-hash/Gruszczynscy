@@ -30,7 +30,7 @@ export function calc({ sex, age, w, h, act, goal }) {
 function prefill() {
   let st = {}; try { st = JSON.parse(LS.get('kis-adv') || '{}') } catch {}
   let me = {}; try { me = JSON.parse(LS.get('kis-me') || '{}') || {} } catch {}
-  return { sex: st.sex || '', age: st.age || '', w: st.w || me.weight_kg || '', h: st.h || me.height_cm || '', act: st.act || 1.55, goal: st.goal || '' };
+  return { sex: st.sex || '', age: st.age || '', w: me.weight_kg || st.w || '', h: me.height_cm || st.h || '', act: st.act || 1.55, goal: st.goal || '' };
 }
 
 // first: pokazane po założeniu konta (przycisk „Pomiń”); onDone(applied:boolean)
@@ -40,7 +40,7 @@ export function openAdvisor({ first = false, onDone } = {}) {
   const v = prefill();
   el.innerHTML = `<div class="adv-in"><form id="adv-f" class="g-card" autocomplete="off" novalidate>
     <h1>${first ? 'Ustalmy Twoje cele' : 'Doradca celów'}</h1>
-    <p class="note" style="flex:1 1 100%;margin:0">Policzę, ile kalorii i makroskładników potrzebujesz, i ustawię je jako Twoje cele. Dane zostają w tym telefonie.</p>
+    <p class="note" style="flex:1 1 100%;margin:0">Policzę, ile kalorii i makroskładników potrzebujesz, i ustawię je jako Twoje cele. Wagę i wzrost wpiszę też do Twojego profilu (widzi je ekipa). Wiek i płeć zostają tylko w tym telefonie.</p>
     <div class="grow"><span class="lbl2">Płeć (do wzoru)</span><div class="seg adv-seg" data-k="sex"><button type="button" data-v="m" class="${v.sex === 'm' ? 'on' : ''}">Mężczyzna</button><button type="button" data-v="k" class="${v.sex === 'k' ? 'on' : ''}">Kobieta</button></div></div>
     <label>Wiek<input id="adv-age" type="number" inputmode="numeric" min="14" max="90" value="${v.age}" placeholder="lata"></label>
     <label>Waga (kg)<input id="adv-w" type="text" inputmode="decimal" value="${v.w}" placeholder="np. 82"></label>
@@ -80,6 +80,7 @@ export function openAdvisor({ first = false, onDone } = {}) {
     const r = calc(x);
     LS.set('kis-adv', JSON.stringify({ sex: x.sex, age: x.age, w: x.w, h: x.h, act: x.act, goal: x.goal }));
     window.KIS.setGoals({ goal: r.kcal, prot: r.prot, carb: r.carb, fat: r.fat });
+    dispatchEvent(new CustomEvent('kis-body', { detail: { w: x.w, h: x.h } }));
     close(true);
   };
   draw();

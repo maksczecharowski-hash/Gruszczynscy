@@ -1280,6 +1280,18 @@ async function loadTodayTeam(force) {
 $('d-team').addEventListener('click', e => { if (e.target.closest('[data-dt]')) location.hash = '#ekipa' });
 
 $('adv-open').onclick = () => openAdvisor({});
+// waga i wzrost z doradcy od razu trafiają do profilu
+addEventListener('kis-body', async e => {
+  if (!(configured && user && me)) return;
+  const w = Math.round(+e.detail.w * 10) / 10, h = Math.round(+e.detail.h);
+  if (!(w >= 30 && w <= 300) || !(h >= 120 && h <= 230)) return;
+  if (+me.weight_kg === w && +me.height_cm === h) return;
+  const row = { weight_kg: w, height_cm: h, body_updated_at: new Date().toISOString() };
+  const { error } = await sb.from('profiles').update(row).eq('id', user.id);
+  if (error) return;
+  me = { ...me, ...row }; LS.set('kis-me', JSON.stringify(me)); profiles.set(user.id, { ...(profiles.get(user.id) || me), ...row });
+  if (view === 'ekipa') renderMembers();
+});
 // ---------- start ----------
 let busy = false; // trwa zakładanie konta: profil zapisuje formularz, nie zdarzenie logowania
 async function start() {
