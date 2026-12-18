@@ -24,7 +24,10 @@ function errText(e) {
   if (/already registered|already exists/i.test(m)) return 'Ten e-mail ma już konto. Zaloguj się.';
   if (/email not confirmed/i.test(m)) return 'Najpierw potwierdź e-mail (link w skrzynce), potem się zaloguj.';
   if (/password should be|at least 6/i.test(m)) return 'Hasło musi mieć co najmniej 6 znaków.';
-  if (/rate limit/i.test(m)) return 'Za dużo prób. Odczekaj chwilę i spróbuj ponownie.';
+  if (/email rate limit/i.test(m)) return 'Wysłano już za dużo maili w krótkim czasie. Spróbuj ponownie za godzinę.';
+  if (/rate limit|security purposes|only request this after/i.test(m)) return 'Za dużo prób. Odczekaj minutę i spróbuj ponownie.';
+  if (/token has expired|invalid.*(token|otp)|otp.*(expired|invalid)/i.test(m)) return 'Kod jest zły albo już wygasł. Sprawdź go albo wyślij nowy.';
+  if (/same.*password|different from the old/i.test(m)) return 'Nowe hasło musi być inne niż stare.';
   if (/failed to fetch|network|load failed/i.test(m)) return 'Brak internetu albo serwer nie odpowiada. Spróbuj za chwilę.';
   return 'Coś poszło nie tak: ' + m;
 }
@@ -98,8 +101,10 @@ function renderLogin() {
     <label class="grow">E-mail<input id="g-e" type="email" required autocomplete="email" autocapitalize="off"></label>
     <label class="grow">Hasło<input id="g-p" type="password" required minlength="6" autocomplete="${su ? 'new-password' : 'current-password'}"></label>
     <div class="btns"><button class="pri" id="g-go">${su ? 'Załóż konto' : 'Zaloguj'}</button></div>
+    ${su ? '' : '<button type="button" class="g-link" id="g-forgot">Nie pamiętasz hasła?</button>'}
     <p id="g-msg" class="note" role="status"></p></form>`);
   gate.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { mode = b.dataset.m; renderLogin() });
+  if (!su) $('g-forgot').onclick = () => renderReset($('g-e').value.trim());
   if (su) bindPicker();
   $('g-f').onsubmit = async e => {
     e.preventDefault();
@@ -127,6 +132,68 @@ function renderLogin() {
     } catch (err) { busy = false; msg.textContent = errText(err); go.disabled = false }
   };
 }
+
+// ---------- reset hasła kodem z maila ----------
+function renderReset(email = '', sent = false) {
+  showGate(`<form id="g-f" class="g-card" autocomplete="on">
+    <h1>Nowe hasło</h1>
+    ${sent ? `<p class="note" style="flex:1 1 100%;margin:0">Wysłaliśmy kod na <b>${esc(email)}</b>. Sprawdź skrzynkę (także spam) i wpisz kod poniżej.</p>
+      <label class="grow">Kod z maila<input id="g-code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required placeholder="np. 123456" class="g-code"></label>
+      <label class="grow">Nowe hasło<input id="g-p" type="password" required minlength="6" autocomplete="new-password"></label>
+      <label class="grow">Powtórz nowe hasło<input id="g-p2" type="password" required minlength="6" autocomplete="new-password"></label>
+      <div class="btns"><button class="pri" id="g-go">Ustaw nowe hasło</button></div>
+      <button type="button" class="g-link" id="g-again">Nie doszedł? Wyślij kod jeszcze raz</button>`
+    : `<p class="note" style="flex:1 1 100%;margin:0">Wpisz e-mail konta. Wyślemy na niego kod, którym ustawisz nowe hasło.</p>
+      <label class="grow">E-mail<input id="g-e" type="email" required autocomplete="email" autocapitalize="off" value="${esc(email)}"></label>
+      <div class="btns"><button class="pri" id="g-go">Wyślij kod</button></div>`}
+    <button type="button" class="g-link" id="g-back">← Wróć do logowania</button>
+    <p id="g-msg" class="note" role="status"></p></form>`);
+  $('g-back').onclick = () => { mode = 'login'; renderLogin(); if (email) $('g-e').value = email };
+  const send = async addr => {
+    const { error } = await sb.auth.resetPasswordForEmail(addr, { redirectTo: location.origin + location.pathname });
+    if (error) throw error;
+  };
+  if (!sent) {
+    $('g-f').onsubmit = async e => {
+      e.preventDefault();
+      const addr = $('g-e').value.trim(), go = $('g-go'), msg = $('g-msg');
+      go.disabled = true; msg.textContent = 'Wysyłam kod…';
+      try { await send(addr); renderReset(addr, true) } catch (err) { msg.textContent = errText(err); go.disabled = false }
+    };
+    return;
+  }
+  $('g-again').onclick = async () => {
+    const msg = $('g-msg'); msg.textContent = 'Wysyłam…';
+    try { await send(email); msg.textContent = 'Wysłano nowy kod. Użyj najnowszego.' } catch (err) { msg.textContent = errText(err) }
+  };
+  let verified = null;
+  $('g-f').onsubmit = async e => {
+    e.preventDefault();
+    const token = $('g-code').value.replace(/\D/g, ''), p1 = $('g-p').value, p2 = $('g-p2').value, go = $('g-go'), msg = $('g-msg');
+    if (token.length < 6) { msg.textContent = 'Wpisz cały kod z maila (same cyfry).'; return }
+    if (p1.length < 6) { msg.textContent = 'Hasło musi mieć co najmniej 6 znaków.'; return }
+    if (p1 !== p2) { msg.textContent = 'Hasła się różnią. Wpisz to samo dwa razy.'; return }
+    go.disabled = true; msg.textContent = 'Sprawdzam kod…'; busy = true;
+    try {
+      if (!verified) {
+        const v = await sb.auth.verifyOtp({ email, token, type: 'recovery' });
+        if (v.error) throw v.error;
+        verified = v.data; $('g-code').readOnly = true;
+      }
+      const v = { data: verified };
+      msg.textContent = 'Zapisuję nowe hasło…';
+      const u = await sb.auth.updateUser({ password: p1 });
+      if (u.error) throw u.error;
+      user = v.data.user || (v.data.session && v.data.session.user);
+      busy = false;
+      await afterAuth();
+      toastMsg('Hasło zmienione. Jesteś zalogowany.');
+    } catch (err) {
+      busy = false; msg.textContent = errText(err) + (verified ? ' Kod jest już przyjęty, wpisz tylko inne hasło.' : ''); go.disabled = false;
+    }
+  };
+}
+function toastMsg(t) { const el = document.createElement('div'); el.className = 'g-toast'; el.textContent = t; el.setAttribute('role', 'status'); document.body.appendChild(el); setTimeout(() => el.remove(), 3500) }
 
 function renderProfileForm(forced) {
   const pend = pending(), md = (user && user.user_metadata) || {};
