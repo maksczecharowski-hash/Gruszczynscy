@@ -346,7 +346,9 @@ function renderFeed(rows, urls) {
   if (!rows.length) { $('team-feed').innerHTML = '<p class="empty">Nikt jeszcze nic nie opublikował. Zapisz serie w zakładce Trening i kliknij „Opublikuj trening”.</p>'; return }
   $('team-feed').innerHTML = '<h3 style="margin-top:16px">Ostatnie treningi</h3>' + rows.map(w => postHTML(w, urls)).join('');
 }
+const postCache = new Map();
 function postHTML(w, urls) {
+  postCache.set(w.id, w);
   {
     const sets = (w.sets || []).slice().sort((a, b) => a.position - b.position);
     const ex = [];
@@ -364,6 +366,7 @@ function postHTML(w, urls) {
       <ul>${ex.map(e => `<li><b>${esc(e.n)}:</b> ${e.l.map(s => (+s.weight ? f1(+s.weight) + ' kg' : 'bez obc.') + ' × ' + (+s.reps)).join(', ')}</li>`).join('')}</ul>
       ${sets.length ? `<div class="vol">${sets.length} ${serie(sets.length)} · ${fmt(vol)} kg objętości</div>` : ''}
       <div class="rx" data-rx="${esc(w.id)}"></div>
+      ${w.user_id === user.id ? `<button class="edit" type="button" data-edit="${esc(w.id)}">Edytuj</button>` : ''}
       ${w.user_id === user.id ? `<button class="del" type="button" data-del="${esc(w.id)}" data-photo="${esc(w.photo_path || '')}" data-video="${esc(w.video_path || '')}">Usuń post</button>` : ''}
     </article>`;
   }
@@ -579,6 +582,134 @@ addEventListener('kis-view', e => { view = e.detail; if (view === 'dzis') loadTo
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !(user && me) || !stale()) return;
   if (view === 'ekipa') loadFeed(); else if (view === 'dzis') loadTodayTeam(); else if (view === 'plan') loadPlans();
+});
+
+// ---------- edycja opublikowanego treningu ----------
+const ED = { w: null, photo: null, video: null, dropPhoto: false, dropVideo: false };
+const ed = document.createElement('div'); ed.id = 'ed'; ed.hidden = true; ed.setAttribute('role', 'dialog'); ed.setAttribute('aria-modal', 'true'); ed.setAttribute('aria-labelledby', 'ed-h');
+ed.innerHTML = `<form class="ed-in" id="ed-f" autocomplete="off">
+  <div class="ed-top"><h2 id="ed-h">Edytuj trening</h2><button type="button" class="sh-x" id="ed-x" aria-label="Zamknij">✕</button></div>
+  <p class="note" id="ed-when"></p>
+  <h3>Zdjęcie i filmik</h3>
+  <div class="ed-media">
+   <div class="ed-m"><img id="ed-img" alt="Zdjęcie treningu" hidden><p class="note" id="ed-noimg">Bez zdjęcia</p>
+    <div class="ed-mb"><label for="ed-photo" class="ed-btn" id="ed-lp">Dodaj zdjęcie</label><input type="file" id="ed-photo" accept="image/*" hidden><button type="button" class="ed-btn ed-rm" id="ed-rmp" hidden>Usuń</button></div></div>
+   <div class="ed-m"><video id="ed-vid" muted playsinline controls hidden></video><p class="note" id="ed-novid">Bez filmiku</p>
+    <div class="ed-mb"><label for="ed-video" class="ed-btn" id="ed-lv">Dodaj filmik</label><input type="file" id="ed-video" accept="video/*" hidden><button type="button" class="ed-btn ed-rm" id="ed-rmv" hidden>Usuń</button></div></div>
+  </div>
+  <h3>Szczegóły</h3>
+  <div class="ed-g">
+   <label class="grow">Rodzaj treningu<input id="ed-kind" maxlength="30" placeholder="np. Push, BJJ, Bieganie"></label>
+   <label>Czas (min)<input id="ed-dur" type="number" inputmode="numeric" min="1" max="600"></label>
+   <label id="ed-km-l" hidden>Dystans (km)<input id="ed-km" inputmode="decimal" maxlength="6"></label>
+   <label class="grow">Siłownia<input id="ed-gym" maxlength="60" placeholder="Gdzie trenowałeś?"></label>
+   <label class="grow">Opis<textarea id="ed-note" maxlength="500" rows="3"></textarea></label>
+  </div>
+  <h3>Serie</h3>
+  <div id="ed-sets"></div>
+  <button type="button" class="ed-add" id="ed-add">+ Dodaj serię</button>
+  <p class="note" id="ed-msg" role="status"></p>
+  <div class="ed-act"><button type="button" id="ed-cancel">Anuluj</button><button type="submit" class="pri" id="ed-go">Zapisz zmiany</button></div>
+ </form>`;
+document.body.appendChild(ed);
+listPicker($('ed-kind'), { items: kindItems, newWord: 'własnego rodzaju' });
+gymPicker($('ed-gym'));
+const edKm = () => { $('ed-km-l').hidden = !DIST.includes(clean($('ed-kind').value)) };
+$('ed-kind').addEventListener('input', edKm);
+const setRow = s => `<div class="ed-s"><input class="ed-ex" maxlength="60" value="${esc(s.exercise || '')}" placeholder="Ćwiczenie" aria-label="Ćwiczenie"><input class="ed-w" type="number" inputmode="decimal" min="0" step="any" value="${s.weight != null ? +s.weight : ''}" placeholder="kg" aria-label="Ciężar kg"><input class="ed-r" type="number" inputmode="numeric" min="1" value="${s.reps != null ? +s.reps : ''}" placeholder="powt." aria-label="Powtórzenia"><button type="button" class="ed-sx" aria-label="Usuń serię">✕</button></div>`;
+function edMedia() {
+  const img = $('ed-img'), vid = $('ed-vid');
+  const hasP = !!ED.photo || (!ED.dropPhoto && !!ED.w.photo_path), hasV = !!ED.video || (!ED.dropVideo && !!ED.w.video_path);
+  img.hidden = !hasP; $('ed-noimg').hidden = hasP; $('ed-rmp').hidden = !hasP; $('ed-lp').textContent = hasP ? 'Zmień zdjęcie' : 'Dodaj zdjęcie';
+  vid.hidden = !hasV; $('ed-novid').hidden = hasV; $('ed-rmv').hidden = !hasV; $('ed-lv').textContent = hasV ? 'Zmień filmik' : 'Dodaj filmik';
+}
+async function openEdit(id) {
+  let w = postCache.get(id);
+  const r = await sb.from('workouts').select('*,sets(exercise,weight,reps,position)').eq('id', id).maybeSingle();
+  if (r.data) w = r.data;
+  if (!w || w.user_id !== user.id) return;
+  Object.assign(ED, { w, photo: null, video: null, dropPhoto: false, dropVideo: false });
+  $('ed-when').textContent = 'Trening z ' + K.parse(w.done_on).toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' }) + '.';
+  $('ed-kind').value = w.kind || ''; $('ed-dur').value = w.duration_min || ''; $('ed-km').value = w.distance_km ? String(+w.distance_km).replace('.', ',') : '';
+  $('ed-gym').value = w.gym || ''; $('ed-note').value = w.note || ''; $('ed-msg').textContent = ''; edKm();
+  $('ed-sets').innerHTML = (w.sets || []).slice().sort((a, b) => a.position - b.position).map(setRow).join('');
+  const urls = await signed([w.photo_path, w.video_path]);
+  $('ed-img').src = (w.photo_path && urls.get(w.photo_path)) || ''; const v = $('ed-vid'); if (w.video_path && urls.get(w.video_path)) v.src = urls.get(w.video_path) + '#t=0.1'; else v.removeAttribute('src');
+  edMedia();
+  ed.hidden = false; document.body.classList.add('locked'); ed.scrollTop = 0;
+}
+const closeEdit = () => { ed.hidden = true; if (sheet.hidden) document.body.classList.remove('locked'); $('ed-photo').value = ''; $('ed-video').value = '' };
+$('ed-x').onclick = closeEdit; $('ed-cancel').onclick = closeEdit;
+document.addEventListener('click', e => { const b = e.target.closest('[data-edit]'); if (b && user) { e.preventDefault(); openEdit(b.dataset.edit) } });
+$('ed-photo').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { ED.photo = await shrink(f); ED.dropPhoto = false; $('ed-img').src = URL.createObjectURL(ED.photo); edMedia() }
+  catch { $('ed-msg').textContent = 'Nie udało się wczytać zdjęcia. Spróbuj innego.' }
+});
+$('ed-video').addEventListener('change', async e => {
+  const f = e.target.files[0], msg = $('ed-msg'); if (!f) return;
+  if (f.size > 50 * 1024 * 1024) { msg.textContent = `Filmik ma ${Math.round(f.size / 1048576)} MB, a limit to 50 MB.`; e.target.value = ''; return }
+  const len = await videoLen(f);
+  if (isFinite(len) && len > 15.5) { msg.textContent = `Filmik ma ${Math.round(len)} s, a maksimum to 15 s. Przytnij go w Zdjęciach (Edytuj) i wybierz ponownie.`; e.target.value = ''; return }
+  ED.video = f; ED.dropVideo = false; $('ed-vid').src = URL.createObjectURL(f); msg.textContent = ''; edMedia();
+});
+$('ed-rmp').onclick = () => { ED.photo = null; ED.dropPhoto = true; $('ed-photo').value = ''; edMedia() };
+$('ed-rmv').onclick = () => { ED.video = null; ED.dropVideo = true; $('ed-video').value = ''; $('ed-vid').pause(); edMedia() };
+$('ed-add').onclick = () => {
+  const last = [...$('ed-sets').querySelectorAll('.ed-s')].pop();
+  $('ed-sets').insertAdjacentHTML('beforeend', setRow(last ? { exercise: last.querySelector('.ed-ex').value, weight: last.querySelector('.ed-w').value, reps: last.querySelector('.ed-r').value } : {}));
+  [...$('ed-sets').querySelectorAll('.ed-ex')].pop().focus();
+};
+$('ed-sets').addEventListener('click', e => { const b = e.target.closest('.ed-sx'); if (b) b.parentElement.remove() });
+$('ed-f').addEventListener('submit', async e => {
+  e.preventDefault();
+  const w = ED.w, msg = $('ed-msg'), go = $('ed-go');
+  const kind = clean($('ed-kind').value).slice(0, 30) || null, dur = Math.round(+$('ed-dur').value) || null;
+  const km = DIST.includes(kind) ? Math.round(parseFloat(String($('ed-km').value).replace(',', '.')) * 100) / 100 || null : null;
+  if (km != null && !(km > 0 && km < 1000)) { msg.textContent = 'Dystans: wpisz liczbę kilometrów, np. 5,2.'; return }
+  if (dur && (dur < 1 || dur > 600)) { msg.textContent = 'Czas treningu: od 1 do 600 minut.'; return }
+  const sets = [];
+  for (const r of $('ed-sets').querySelectorAll('.ed-s')) {
+    const ex = clean(r.querySelector('.ed-ex').value), wt = parseFloat(String(r.querySelector('.ed-w').value).replace(',', '.')) || 0, rp = Math.round(+r.querySelector('.ed-r').value) || 0;
+    if (!ex && !wt && !rp) continue;
+    if (!ex || rp < 1 || wt < 0 || wt > 1000) { msg.textContent = 'Każda seria potrzebuje nazwy ćwiczenia i liczby powtórzeń.'; r.querySelector(!ex ? '.ed-ex' : '.ed-r').focus(); return }
+    sets.push({ exercise: ex.slice(0, 60), weight: wt, reps: rp });
+  }
+  if (!sets.length && !kind) { msg.textContent = 'Wpisz rodzaj treningu albo zostaw choć jedną serię.'; return }
+  const gym = clean($('ed-gym').value) || null, known = gym && gyms.find(g => norm(g) === norm(gym));
+  go.disabled = true; msg.textContent = 'Zapisuję…';
+  const rm = [];
+  try {
+    const row = { kind, duration_min: dur, distance_km: km, gym: known || gym, note: $('ed-note').value.trim() || null };
+    if (ED.photo) {
+      msg.textContent = 'Wysyłam zdjęcie…';
+      const path = `${user.id}/${w.id}-${Date.now()}.jpg`;
+      const up = await sb.storage.from('photos').upload(path, ED.photo, { contentType: 'image/jpeg' }); if (up.error) throw up.error;
+      row.photo_path = path; if (w.photo_path) rm.push(w.photo_path);
+    } else if (ED.dropPhoto && w.photo_path) { row.photo_path = null; rm.push(w.photo_path) }
+    if (ED.video) {
+      msg.textContent = 'Wysyłam filmik… (może chwilę potrwać)';
+      const ext = (ED.video.name.match(/\.(mp4|mov|webm|m4v)$/i) || [, 'mp4'])[1].toLowerCase();
+      const path = `${user.id}/${w.id}-v${Date.now()}.${ext}`;
+      const up = await sb.storage.from('photos').upload(path, ED.video, { contentType: ED.video.type || (ext === 'mov' ? 'video/quicktime' : 'video/mp4') }); if (up.error) throw up.error;
+      row.video_path = path; if (w.video_path) rm.push(w.video_path);
+    } else if (ED.dropVideo && w.video_path) { row.video_path = null; rm.push(w.video_path) }
+    msg.textContent = 'Zapisuję…';
+    const u = await sb.from('workouts').update(row).eq('id', w.id); if (u.error) throw u.error;
+    const oldSets = JSON.stringify((w.sets || []).slice().sort((a, b) => a.position - b.position).map(x => [x.exercise, +x.weight, +x.reps]));
+    if (oldSets !== JSON.stringify(sets.map(x => [x.exercise, x.weight, x.reps]))) {
+      const d = await sb.from('sets').delete().eq('workout_id', w.id); if (d.error) throw d.error;
+      if (sets.length) { const i = await sb.from('sets').insert(sets.map((x, n) => ({ ...x, workout_id: w.id, position: n }))); if (i.error) throw i.error }
+    }
+    if (rm.length) sb.storage.from('photos').remove(rm).catch(() => {});
+    if (gym) LS.set('kis-gym', known || gym);
+    closeEdit();
+    loaded = false; dtAt = 0; loadMyWorkouts();
+    if (view === 'ekipa') loadFeed(); else if (view === 'dzis') loadTodayTeam(true);
+    if (!sheet.hidden && $('pf-list')) openProfile(w.user_id);
+    checkNewBadges().catch(() => {});
+  } catch (err) { msg.textContent = errText(err) }
+  go.disabled = false;
 });
 
 // ---------- plan: przedziały czasu i z kim się pokrywasz ----------
