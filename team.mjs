@@ -763,7 +763,7 @@ $('pl-list').addEventListener('click', async e => {
 });
 
 // ---------- historia treningów (w telefonie + opublikowane) ----------
-const PF_PAGE = 10;
+const PF_PAGE = 20;
 let histN = 15, myW = null;
 async function loadMyWorkouts() {
   if (!(configured && user && me && sb)) return;
@@ -858,6 +858,18 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && !sheet.hidden) clos
 $('me-btn').onclick = () => openProfile(user.id);
 document.addEventListener('click', e => { const b = e.target.closest('[data-prof]'); if (b && user) openProfile(b.dataset.prof) });
 
+// zwięzła historia: miesiące + wiersze, po kliknięciu pełny post
+function histHTML(list, urls, st) {
+  return list.map(w => {
+    const d = K.parse(w.done_on), m = d.toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' });
+    const head = m !== st.m ? `<h4 class="ph-m">${esc(m[0].toUpperCase() + m.slice(1))}</h4>` : ''; st.m = m;
+    const sets = w.sets || [], best = sets.reduce((a, x) => +x.weight > (a ? +a.weight : -1) ? x : a, null);
+    const exN = new Set(sets.map(x => norm(x.exercise))).size;
+    const what = [w.gym, sets.length ? `${exN} ${exN === 1 ? 'ćwiczenie' : exN < 5 ? 'ćwiczenia' : 'ćwiczeń'} · ${sets.length} ${serie(sets.length)}` : '', best && +best.weight ? `max ${f1(+best.weight)} kg (${best.exercise})` : ''].filter(Boolean).join(' · ');
+    return `${head}<details class="ph-it"><summary><span class="ph-d"><b>${d.getDate()}</b>${esc(d.toLocaleDateString('pl-PL', { weekday: 'short' }))}</span><span class="ph-t"><b>${esc(kindLabel(w) || 'Trening')}</b><small>${esc(what || 'bez szczegółów')}</small></span>${w.photo_path || w.video_path ? `<span class="ph-i" aria-label="ze zdjęciem">${w.video_path ? '🎬' : '📷'}</span>` : ''}</summary>${postHTML(w, urls)}</details>`;
+  }).join('');
+}
+
 async function openProfile(uid) {
   if (!user) return;
   const body = $('sh-body'), mine = uid === user.id;
@@ -879,24 +891,25 @@ async function openProfile(uid) {
     (st.data || []).forEach(r => { const k = norm(r.exercise), b = best.get(k); if (!b || +r.weight > +b.weight) best.set(k, r) });
     const recs = [...best.values()].sort((a, b) => b.weight - a.weight).slice(0, 6);
     const upd = p.body_updated_at ? new Date(p.body_updated_at).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
-    const stat = (l, v) => `<div><span>${l}</span><b>${v}</b></div>`;
+    const stat = (l, v) => `<div><span>${l}</span><b>${v}</b></div>`, hst = { m: '' };
     body.innerHTML = `<div class="pf-h">${avatar(p, urls.get(p.avatar_path), 'xl')}<h2>${esc(fullName(p))}</h2></div>
-      <div class="pf-stats">${stat('Waga', p.weight_kg != null ? f1(+p.weight_kg) + ' kg' : '–')}${stat('Wzrost', p.height_cm != null ? (+p.height_cm) + ' cm' : '–')}${stat('Treningi', total)}</div>
+      <div class="pf-stats">${stat('Waga', p.weight_kg != null ? f1(+p.weight_kg) + ' kg' : '–')}${stat('Wzrost', p.height_cm != null ? (+p.height_cm) + ' cm' : '–')}<button type="button" class="pf-goh" id="pf-goh"><span>Treningi</span><b>${total}</b><small>zobacz historię ↓</small></button></div>
       ${upd ? `<p class="note" style="margin:6px 0 0">Waga i wzrost zaktualizowane ${esc(upd)}</p>` : ''}
       ${mine ? '<div class="btns pf-act"><button type="button" class="pri" id="pf-edit">Edytuj profil</button><button type="button" id="pf-out">Wyloguj</button></div><div class="pf-push">' + (await pushButtonHTML()) + '<p id="pf-pmsg" class="note" style="margin:6px 0 0"></p></div>' : ''}
       ${bd ? badgesHTML(bd, mine) : ''}
       ${recs.length ? '<h3 style="margin-top:22px">Rekordy</h3><div class="tops">' + recs.map(r => `<div>${esc(r.exercise)}<b>${f1(+r.weight)} kg × ${+r.reps}</b></div>`).join('') + '</div>' : ''}
-      <h3 style="margin-top:22px">Historia treningów</h3>
-      <div id="pf-list">${work.length ? work.map(w => postHTML(w, urls)).join('') : '<p class="empty">Brak opublikowanych treningów.</p>'}</div>
+      <h3 style="margin-top:22px" id="pf-hist">Historia treningów <span>${total}</span></h3>
+      <div id="pf-list">${work.length ? histHTML(work, urls, hst) : `<p class="empty">${mine ? 'Nie masz jeszcze opublikowanych treningów. Opublikuj trening w zakładce Trening, a pojawi się tutaj.' : 'Ta osoba nie opublikowała jeszcze żadnego treningu.'}</p>`}</div>
       ${total > work.length ? `<button type="button" class="again pf-more" id="pf-more">Pokaż starsze (${total - work.length})</button>` : ''}`;
     let shown = work.length;
+    $('pf-goh').onclick = () => $('pf-hist').scrollIntoView({ behavior: 'smooth', block: 'start' });
     const more = $('pf-more');
     if (more) more.onclick = async () => {
       more.disabled = true; more.textContent = 'Ładuję…';
       const r = await sb.from('workouts').select('*,sets(exercise,weight,reps,position)').eq('user_id', uid).order('done_on', { ascending: false }).order('created_at', { ascending: false }).range(shown, shown + PF_PAGE - 1);
       if (r.error) { more.textContent = errText(r.error); more.disabled = false; return }
       const u2 = await signed([...r.data.map(w => w.photo_path), ...r.data.map(w => w.video_path)]);
-      $('pf-list').insertAdjacentHTML('beforeend', r.data.map(w => postHTML(w, u2)).join(''));
+      $('pf-list').insertAdjacentHTML('beforeend', histHTML(r.data, u2, hst));
       fillRx(r.data.map(w => w.id));
       $('pf-list').querySelectorAll('.post-h').forEach(b => { b.removeAttribute('data-prof'); b.disabled = true });
       $('pf-list').querySelectorAll('.del').forEach(b => b.remove());
