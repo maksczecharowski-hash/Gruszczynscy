@@ -26,9 +26,9 @@ function build() {
    <div class="gm-card" id="gm-card"><p class="note" id="gm-msg">Stuknij kropkę na mapie, żeby wybrać siłownię.</p></div>`;
   document.body.appendChild(el);
   map = L.map('gm-map', { zoomControl: false, preferCanvas: true, renderer: L.canvas({ tolerance: 14 }), attributionControl: true }).setView(WAW, 12);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-    maxZoom: 19, subdomains: 'abcd',
-    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>'
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19, className: 'gm-tiles',
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
   }).addTo(map);
   L.control.zoom({ position: 'bottomright' }).addTo(map);
   layer = L.layerGroup().addTo(map);
@@ -36,7 +36,8 @@ function build() {
   $('gm-q').addEventListener('input', () => { draw(); const q = $('gm-q').value.trim(); if (q) fitShown() });
   $('gm-loc').onclick = locate;
   el.addEventListener('keydown', e => { if (e.key === 'Escape') close() });
-  $('gm-card').addEventListener('click', e => {
+  $('gm-card').addEventListener('click', async e => {
+    if (e.target.closest('#gm-retry')) { $('gm-msg').textContent = 'Pobieram siłownie Warszawy…'; await loadGyms(); list = mapGyms(); draw(); if (!gymsReady()) $('gm-msg').textContent = 'Dalej nie działa. Spróbuj później albo wybierz siłownię z listy.'; return }
     if (e.target.closest('#gm-pick') && sel) { const n = sel.label; close(); onPick && onPick(n) }
   });
 }
@@ -98,5 +99,9 @@ export async function openGymMap(pick) {
   list = mapGyms(); draw();
   const mineL = list.filter(g => g.visits);
   if (mineL.length) map.fitBounds(mineL.map(g => [g.lat, g.lon]), { padding: [60, 60], maxZoom: 13 }); else map.setView(WAW, 12);
-  if (!gymsReady() || !list.length) { await loadGyms(); list = mapGyms(); draw() }
+  if (!gymsReady() || !list.length) {
+    await loadGyms(); if (el.hidden) return;
+    list = mapGyms(); draw();
+    if (!gymsReady()) $('gm-msg').innerHTML = 'Nie udało się pobrać siłowni z OpenStreetMap (serwer bywa przeciążony). <button type="button" class="gm-retry" id="gm-retry">Spróbuj ponownie</button>';
+  }
 }

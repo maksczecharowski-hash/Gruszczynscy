@@ -23,7 +23,7 @@ area["wikidata"="Q270"]->.w;
   nwr["sport"~"martial_arts|boxing|kickboxing|mma|brazilian_jiu-jitsu|jiu-jitsu|wrestling|muay_thai|crossfit"]["name"](area.w);
 );
 out tags center;`;
-const ENDPOINTS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+const ENDPOINTS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 
 const fold = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -38,7 +38,7 @@ function fromCache() {
 async function fetchOsm() {
   for (const url of ENDPOINTS) {
     try {
-      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 35000);
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 25000);
       const r = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(Q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ctl.signal });
       clearTimeout(t);
       if (!r.ok) continue;
