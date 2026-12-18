@@ -105,6 +105,7 @@ function renderLogin() {
     <p id="g-msg" class="note" role="status"></p></form>`);
   gate.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { mode = b.dataset.m; renderLogin() });
   if (!su) $('g-forgot').onclick = () => renderReset($('g-e').value.trim());
+  if (recoveryErr) { $('g-msg').textContent = recoveryErr; recoveryErr = '' }
   if (su) bindPicker();
   $('g-f').onsubmit = async e => {
     e.preventDefault();
@@ -137,7 +138,8 @@ function renderLogin() {
 function renderReset(email = '', sent = false) {
   showGate(`<form id="g-f" class="g-card" autocomplete="on">
     <h1>Nowe hasło</h1>
-    ${sent ? `<p class="note" style="flex:1 1 100%;margin:0">Wysłaliśmy kod na <b>${esc(email)}</b>. Sprawdź skrzynkę (także spam) i wpisz kod poniżej.</p>
+    ${sent ? `<p class="note" style="flex:1 1 100%;margin:0">Wysłaliśmy maila na <b>${esc(email)}</b> (sprawdź też spam). Kliknij w nim <b>„Reset password”</b>: otworzy się Gruszczyńscy z polem na nowe hasło. Na iPhonie link otworzy się w Safari. Ustaw tam hasło, a potem zaloguj się nim w aplikacji.</p>
+      <p class="note" style="flex:1 1 100%;margin:0">Jeśli w mailu jest kod z cyframi, wpisz go poniżej.</p>
       <label class="grow">Kod z maila<input id="g-code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required placeholder="np. 123456" class="g-code"></label>
       <label class="grow">Nowe hasło<input id="g-p" type="password" required minlength="6" autocomplete="new-password"></label>
       <label class="grow">Powtórz nowe hasło<input id="g-p2" type="password" required minlength="6" autocomplete="new-password"></label>
@@ -1360,6 +1362,27 @@ addEventListener('kis-body', async e => {
   if (view === 'ekipa') renderMembers();
 });
 // ---------- start ----------
+let recoveryErr = '';
+function renderNewPassword() {
+  showGate(`<form id="g-f" class="g-card" autocomplete="on">
+    <h1>Ustaw nowe hasło</h1>
+    <p class="note" style="flex:1 1 100%;margin:0">Link z maila zadziałał. Wpisz nowe hasło dwa razy.</p>
+    <label class="grow">Nowe hasło<input id="g-p" type="password" required minlength="6" autocomplete="new-password"></label>
+    <label class="grow">Powtórz nowe hasło<input id="g-p2" type="password" required minlength="6" autocomplete="new-password"></label>
+    <div class="btns"><button class="pri" id="g-go">Zapisz nowe hasło</button></div>
+    <p id="g-msg" class="note" role="status"></p></form>`);
+  $('g-f').onsubmit = async e => {
+    e.preventDefault();
+    const p1 = $('g-p').value, p2 = $('g-p2').value, msg = $('g-msg'), go = $('g-go');
+    if (p1.length < 6) { msg.textContent = 'Hasło musi mieć co najmniej 6 znaków.'; return }
+    if (p1 !== p2) { msg.textContent = 'Hasła się różnią. Wpisz to samo dwa razy.'; return }
+    go.disabled = true; msg.textContent = 'Zapisuję…';
+    const u = await sb.auth.updateUser({ password: p1 });
+    if (u.error) { msg.textContent = errText(u.error); go.disabled = false; return }
+    busy = false; await afterAuth();
+    toastMsg('Hasło zmienione. Jesteś zalogowany.');
+  };
+}
 let busy = false; // trwa zakładanie konta: profil zapisuje formularz, nie zdarzenie logowania
 async function start() {
   renderBar(); renderPub(); planGate(); renderHist(); showSyncState();
@@ -1367,6 +1390,18 @@ async function start() {
   showGate('<div class="g-card"><p class="note">Ładowanie…</p></div>');
   const { createClient } = await import('./supabase.mjs');
   sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+  // link „Reset password” z maila: wraca tu z tokenem w adresie
+  const hp = new URLSearchParams(location.hash.slice(1));
+  if (hp.get('type') === 'recovery' && hp.get('access_token') || hp.get('error_code')) {
+    history.replaceState(null, '', location.pathname + location.search);
+    if (hp.get('error_code')) recoveryErr = /expired/i.test(hp.get('error_code') + hp.get('error_description')) ? 'Link do zmiany hasła wygasł albo był już użyty. Wyślij nowy.' : 'Link do zmiany hasła nie zadziałał. Wyślij nowy.';
+    else {
+      busy = true;
+      const r = await sb.auth.setSession({ access_token: hp.get('access_token'), refresh_token: hp.get('refresh_token') || '' });
+      if (r.error) { busy = false; recoveryErr = 'Link do zmiany hasła nie zadziałał albo wygasł. Wyślij nowy.' }
+      else { user = r.data.user || (r.data.session && r.data.session.user); renderNewPassword(); }
+    }
+  }
   sb.auth.onAuthStateChange((ev, session) => {
     const was = user && user.id;
     user = session ? session.user : null;
