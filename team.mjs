@@ -218,18 +218,19 @@ function renderMeBtn() {
 
 // ---------- feed ----------
 async function loadFeed() {
-  if (!user || !me) { $('team-feed').innerHTML = ''; $('team-top').innerHTML = ''; $('rank').innerHTML = ''; return }
+  if (!user || !me) { $('team-feed').innerHTML = ''; $('team-top').innerHTML = ''; $('rank').innerHTML = ''; $('members').innerHTML = ''; return }
   $('team-feed').innerHTML = '<p class="empty">Ładuję treningi ekipy…</p>';
   try {
     const gym = $('team-gym').value;
     let q = sb.from('workouts').select('*,sets(exercise,weight,reps,position)').order('created_at', { ascending: false }).limit(40);
     if (gym) q = q.eq('gym', gym);
-    const [w, p, g, top, rk] = await Promise.all([
+    const [w, p, g, top, rk, act] = await Promise.all([
       q,
       sb.from('profiles').select('*'),
       sb.from('workouts').select('gym').not('gym', 'is', null).order('created_at', { ascending: false }).limit(300),
       sb.from('sets').select('exercise,weight,reps,user_id').gt('weight', 0).order('weight', { ascending: false }).limit(1000),
-      sb.from('workouts').select('user_id,done_on,duration_min,sets(weight,reps)').gte('done_on', weekStart()).limit(1000)
+      sb.from('workouts').select('user_id,done_on,duration_min,sets(weight,reps)').gte('done_on', weekStart()).limit(1000),
+      sb.from('workouts').select('user_id,done_on').order('done_on', { ascending: false }).limit(5000)
     ]);
     for (const r of [w, p, g, top]) if (r.error) throw r.error;
     profiles = new Map(p.data.map(x => [x.id, x]));
@@ -240,6 +241,7 @@ async function loadFeed() {
     addKnownGyms(gyms);
     const urls = await signed([...w.data.map(x => x.photo_path), ...w.data.map(x => x.video_path), ...p.data.map(x => x.avatar_path)]);
     rankRows = rk.error ? null : rk.data; rankUrls = urls; renderRank();
+    memAct = act.error ? [] : act.data; renderMembers();
     renderTop(top.data, urls);
     renderFeed(w.data, urls);
     fillRx(w.data.map(x => x.id));
@@ -248,6 +250,33 @@ async function loadFeed() {
 }
 const who = id => profiles.get(id) || { first_name: '?', last_name: '', name: 'Ktoś z ekipy' };
 const fullName = p => p.first_name ? `${p.first_name} ${p.last_name || ''}`.trim() : (p.name || 'Ktoś z ekipy');
+
+// ---------- lista całej ekipy ----------
+let memAct = [], memAll = false;
+function sinceTxt(d) {
+  if (!d) return 'jeszcze bez treningu';
+  const t = new Date(); t.setHours(12, 0, 0, 0);
+  const n = Math.round((t - new Date(d + 'T12:00')) / 864e5);
+  return 'ostatnio ' + (n <= 0 ? 'dziś' : n === 1 ? 'wczoraj' : n < 7 ? n + ' dni temu' : new Date(d + 'T12:00').toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' }));
+}
+function renderMembers() {
+  const box = $('members');
+  if (!user || !profiles.size) { box.innerHTML = ''; return }
+  const st = new Map();
+  for (const w of memAct) { const o = st.get(w.user_id) || { n: 0, last: '' }; o.n++; if (w.done_on > o.last) o.last = w.done_on; st.set(w.user_id, o) }
+  const weekAgo = Date.now() - 7 * 864e5;
+  const list = [...profiles.values()].map(p => ({ p, ...(st.get(p.id) || { n: 0, last: '' }) }))
+    .sort((a, b) => (a.p.id === user.id) - (b.p.id === user.id) || b.last.localeCompare(a.last) || fullName(a.p).localeCompare(fullName(b.p), 'pl'));
+  const shown = memAll ? list : list.slice(0, 6);
+  const row = o => {
+    const p = o.p, isNew = p.created_at && Date.parse(p.created_at) > weekAgo, body = [p.weight_kg && `${f1(+p.weight_kg)} kg`, p.height_cm && `${+p.height_cm} cm`].filter(Boolean).join(' · ');
+    return `<li><button type="button" class="tp" data-prof="${esc(p.id)}">${avatar(p, rankUrls.get(p.avatar_path))}<span class="mb-t"><b>${esc(p.id === user.id ? fullName(p) + ' (Ty)' : fullName(p))}</b>${isNew ? '<em class="mb-new">nowy</em>' : ''}<small>${esc(sinceTxt(o.last))}${body ? ' · ' + esc(body) : ''}</small></span><span class="mb-n">${o.n}<small>${plural(o.n, 'trening', 'treningi', 'treningów')}</small></span></button></li>`;
+  };
+  box.innerHTML = `<div class="card mb"><h3>Ekipa <span>${list.length} ${plural(list.length, 'osoba', 'osoby', 'osób')}</span></h3>
+   <ul class="mb-l">${shown.map(row).join('')}</ul>
+   ${list.length > 6 ? `<button type="button" class="mb-more" id="mb-more">${memAll ? 'Zwiń' : `Pokaż wszystkich (${list.length})`}</button>` : ''}</div>`;
+}
+$('members').addEventListener('click', e => { if (e.target.closest('#mb-more')) { memAll = !memAll; renderMembers() } });
 
 // ---------- ranking tygodnia (pon–nd) ----------
 const dkey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

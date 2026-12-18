@@ -422,7 +422,20 @@ summary{font-weight:600;cursor:pointer;min-height:30px}
 .bw-list li{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-size:15px}
 .bw-list li span{flex:1;color:var(--mute)}
 .bw-list button{width:40px;height:40px;border-radius:50%;border:0;background:none;color:var(--mute)}
-#rank:empty{display:none}
+#rank:empty,#members:empty{display:none}
+.mb{margin-top:14px}
+.mb-l{list-style:none;margin:0;padding:0}
+.mb-l li{border-top:1px solid var(--line)}
+.mb-l li:first-child{border-top:0}
+.mb-l .tp{display:flex;align-items:center;gap:10px;width:100%;padding:8px 0;min-height:56px}
+.mb-l .mb-t{flex:1;min-width:0;display:block}
+.mb-l .ava{flex:none}
+.mb-l b{font-weight:600}
+.mb-l small{display:block;color:var(--mute);font-size:13px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mb-new{font-style:normal;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;background:var(--acc);color:#fff;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px}
+.mb-n{flex:none;text-align:right;font:700 20px/1 "Barlow Condensed",sans-serif}
+.mb-n small{font:500 12px Barlow,sans-serif}
+.mb-more{width:100%;min-height:44px;margin-top:6px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600;font-size:15px}
 .rank{margin-top:14px}
 .rank .seg{margin:4px 0 10px}
 .rk{list-style:none;margin:0;padding:0}
@@ -600,6 +613,7 @@ body.locked{overflow:hidden}
   <div id="push-ban" class="card push-ban" hidden><p><b>Chcesz wiedzieć, kiedy ktoś z ekipy trenuje?</b><br>Włącz powiadomienia, a telefon da znać o każdym nowym treningu.</p><div class="btns"><button type="button" id="push-x">Nie teraz</button><button type="button" class="pri" id="push-on">Włącz powiadomienia</button></div><p id="push-msg" class="note"></p></div>
   <div id="team-auth"></div>
   <div class="team-bar"><select id="team-gym" aria-label="Filtruj po siłowni"><option value="">Wszystkie siłownie</option></select><button id="team-ref" type="button">Odśwież</button></div>
+  <div id="members"></div>
   <div id="rank"></div>
   <div id="team-top"></div>
   <div id="team-feed"></div>
