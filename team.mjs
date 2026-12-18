@@ -217,6 +217,7 @@ function renderMeBtn() {
 }
 
 // ---------- feed ----------
+let feedAt = 0;
 async function loadFeed() {
   if (!user || !me) { $('team-feed').innerHTML = ''; $('team-top').innerHTML = ''; $('rank').innerHTML = ''; $('members').innerHTML = ''; return }
   $('team-feed').innerHTML = '<p class="empty">Ładuję treningi ekipy…</p>';
@@ -245,7 +246,7 @@ async function loadFeed() {
     renderTop(top.data, urls);
     renderFeed(w.data, urls);
     fillRx(w.data.map(x => x.id));
-    loaded = true;
+    loaded = true; feedAt = Date.now();
   } catch (e) { $('team-feed').innerHTML = `<p class="empty">${esc(errText(e))}</p>` }
 }
 const who = id => profiles.get(id) || { first_name: '?', last_name: '', name: 'Ktoś z ekipy' };
@@ -572,7 +573,13 @@ $('pub-f').addEventListener('submit', async e => {
 });
 
 addEventListener('kis-render', () => { renderPub(); renderHist() });
-addEventListener('kis-view', e => { view = e.detail; if (view === 'dzis') loadTodayTeam(); if (view === 'ekipa' && user && me && !loaded) loadFeed(); if (view === 'plan') loadPlans() });
+const stale = () => Date.now() - feedAt > 60000;
+addEventListener('kis-view', e => { view = e.detail; if (view === 'dzis') loadTodayTeam(); if (view === 'ekipa' && user && me && (!loaded || stale())) loadFeed(); if (view === 'plan') loadPlans() });
+// po powrocie do aplikacji (z tła) dociągnij świeże treningi ekipy
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !(user && me) || !stale()) return;
+  if (view === 'ekipa') loadFeed(); else if (view === 'dzis') loadTodayTeam(); else if (view === 'plan') loadPlans();
+});
 
 // ---------- plan: przedziały czasu i z kim się pokrywasz ----------
 
