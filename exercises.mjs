@@ -7,7 +7,7 @@ const fold = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u030
 const CATALOG = {
   'Klatka': ['Wyciskanie leżąc', 'Wyciskanie na ławce skośnej', 'Wyciskanie hantli leżąc', 'Wyciskanie hantli na skosie', 'Rozpiętki z hantlami', 'Krzyżowanie linek (brama)', 'Pompki', 'Dipy (pompki na poręczach)'],
   'Plecy': ['Martwy ciąg', 'Martwy ciąg sumo', 'Martwy ciąg rumuński', 'Podciąganie nachwytem', 'Podciąganie podchwytem', 'Wiosłowanie sztangą', 'Wiosłowanie hantlem', 'Ściąganie drążka wyciągu górnego', 'Przyciąganie linki wyciągu dolnego', 'Szrugsy (unoszenie barków)'],
-  'Nogi': ['Przysiad ze sztangą', 'Przysiad przedni', 'Przysiad bułgarski', 'Goblet squat', 'Wypychanie nogami na suwnicy', 'Wykroki', 'Prostowanie nóg na maszynie', 'Uginanie nóg na maszynie', 'Hip thrust', 'Wspięcia na palce (łydki)'],
+  'Nogi': ['Przysiad ze sztangą', 'Przysiad z pasem', 'Przysiad przedni', 'Przysiad bułgarski', 'Goblet squat', 'Wypychanie nogami na suwnicy', 'Wykroki', 'Prostowanie nóg na maszynie', 'Uginanie nóg na maszynie', 'Hip thrust', 'Wspięcia na palce (łydki)'],
   'Barki': ['Wyciskanie żołnierskie (OHP)', 'Wyciskanie hantli nad głowę', 'Wznosy bokiem', 'Wznosy w przód', 'Face pull', 'Odwrotne rozpiętki'],
   'Ramiona': ['Uginanie ramion ze sztangą', 'Uginanie ramion z hantlami', 'Uginanie młotkowe', 'Wyciskanie francuskie', 'Prostowanie ramion na wyciągu górnym', 'Prostowanie ramion na wyciągu dolnym', 'Wyciskanie wąsko'],
   'Brzuch': ['Spięcia brzucha', 'Unoszenie nóg w zwisie', 'Plank (deska)', 'Russian twist'],
@@ -16,7 +16,7 @@ const CATALOG = {
 const KEYS = {
   'Wyciskanie leżąc': 'ława ławka płaska bench sztanga klata', 'Wyciskanie na ławce skośnej': 'skos incline ława', 'Wyciskanie hantli leżąc': 'ława hantle',
   'Martwy ciąg': 'mc deadlift', 'Martwy ciąg sumo': 'mc deadlift', 'Martwy ciąg rumuński': 'rdl mc', 'Przysiad ze sztangą': 'squat przysiady',
-  'Przysiad przedni': 'front squat', 'Wyciskanie żołnierskie (OHP)': 'barki stojąc nad głowę', 'Podciąganie nachwytem': 'drążek pull up',
+  'Przysiad przedni': 'front squat', 'Przysiad z pasem': 'pas belt squat przysiady', 'Wyciskanie żołnierskie (OHP)': 'barki stojąc nad głowę', 'Podciąganie nachwytem': 'drążek pull up',
   'Podciąganie podchwytem': 'drążek chin up', 'Wypychanie nogami na suwnicy': 'suwnica leg press', 'Dipy (pompki na poręczach)': 'poręcze',
   'Uginanie ramion ze sztangą': 'biceps', 'Uginanie ramion z hantlami': 'biceps', 'Uginanie młotkowe': 'biceps hammer', 'Wyciskanie francuskie': 'triceps',
   'Prostowanie ramion na wyciągu górnym': 'triceps z góry linka drążek pushdown', 'Prostowanie ramion na wyciągu dolnym': 'triceps z dołu zza głowy linka', 'Wspięcia na palce (łydki)': 'łydki', 'Spięcia brzucha': 'brzuch brzuszki'

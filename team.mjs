@@ -801,7 +801,7 @@ $('hist').addEventListener('click', e => {
 // ---------- odznaki ----------
 const BENCH = /(ław|\blaw[kae]|bench|wyciskani)/i, NOT_FLAT = /(sko[śs]n|incline|decline|ujemn|hantl|dumbbell|w[ąa]sk|smith|[żz]o[łl]nier|nad\s*g[łl]ow|stoj[ąa]c|siedz[ąa]c|\bohp\b|militar|francus|bark|n[óo]g|maszyn|suwnic|triceps|push\s*press)/i;
 const TIERS = [25, 50, 100, 250, 500], BENCH_T = [60, 80, 100, 120, 140, 150], SQUAT_T = [100, 120, 140, 160, 180], DEAD_T = [100, 120, 140, 160, 180, 200];
-const SQUAT = /(przysiad|squat)/i, NOT_SQUAT = /(bu[łl]gar|goblet|wykrok|split|pistol|hack|smith|suwnic|skok|jump)/i;
+const SQUAT = /(przysiad|squat)/i, NOT_SQUAT = /(bu[łl]gar|goblet|wykrok|split|pistol|hack|smith|suwnic|skok|jump|\bpas|belt)/i; // przysiad z pasem się nie liczy
 const DEAD = /(martw|deadlift|\bmc\b)/i, NOT_DEAD = /(rumu[ńn]|\brdl\b|prost\w*\s*nog|sztywn|stiff|jednon|single)/i;
 const MEDAL = ['b-t25', 'b-t50', 'b-t100', 'b-t250', 'b-t500', 'b-top'];
 async function badgesFor(uid) {
