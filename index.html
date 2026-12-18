@@ -407,6 +407,28 @@ summary{font-weight:600;cursor:pointer;min-height:30px}
 .tl-leg i.ov{background:var(--acc)}
 .ov-tag{align-self:flex-start;font-size:13px;font-weight:600;color:var(--acc2)}
 .pl-it.mine .pl-time{color:var(--acc2)}
+.pp{margin-top:6px;user-select:none;-webkit-user-select:none}
+.pp-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.pp-nav b{font-size:14px;color:var(--ink);font-variant-numeric:tabular-nums}
+.pp-nav button{min-height:38px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600;font-size:14px}
+.pp-nav button:disabled{opacity:.35}
+.pp-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13px;color:var(--mute);margin-bottom:4px;min-height:20px}
+.pp-top b{color:var(--ink);font-size:15px}
+.pp-heat{position:relative;height:16px;margin-bottom:4px}
+.pp-heat i{position:absolute;top:0;bottom:0;background:rgb(255 255 255/var(--o));border-radius:3px;font-style:normal;font-size:10px;font-weight:700;color:#111;display:flex;align-items:center;justify-content:center}
+.pp-track{position:relative;height:58px;border-radius:10px;background-color:var(--bg);border:1.5px solid var(--line);touch-action:none;cursor:crosshair;background-image:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px calc(100% / var(--h,1)))}
+.pp-r{position:absolute;top:5px;bottom:5px;background:var(--acc);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;cursor:grab;box-shadow:0 2px 10px rgb(255 90 54/.35)}
+.pp-r span{pointer-events:none;padding:0 12px}
+.pp-r .pp-h{position:absolute;top:8px;bottom:8px;width:4px;border-radius:2px;background:rgb(255 255 255/.85);pointer-events:none}
+.pp-r .pp-h.l{left:4px}.pp-r .pp-h.r{right:4px}
+.pp-ax{position:relative;height:16px;margin-top:3px}
+.pp-ax span{position:absolute;transform:translateX(-50%);font-size:11px;color:var(--mute)}
+.pp-ax span:first-child{transform:none}.pp-ax span:last-child{transform:translateX(-100%)}
+.pp-sum{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pp-sum .gch{font-variant-numeric:tabular-nums}
+.pp-hint{font-size:13px;color:var(--mute);margin:0}
+.pp-man{margin-top:10px}
+.pp-man summary{font-size:14px;color:var(--acc2);font-weight:600;cursor:pointer;min-height:36px;display:flex;align-items:center}
 .slot{display:flex;align-items:center;gap:6px;margin-top:6px}
 .slot input{flex:1}
 .slot .x[hidden]{visibility:hidden;display:inline-block}
@@ -715,7 +737,8 @@ body.locked{overflow:hidden}
    <form id="pl-f" class="card" autocomplete="off" hidden>
     <p class="pub-h" id="pl-ft">Kiedy trenujesz?</p>
     <label class="grow">Dzień<input id="pl-day" type="date" required></label>
-    <div class="grow"><span class="lbl2">Kiedy możesz (od – do)</span><div id="pl-slots"></div><button type="button" id="pl-addslot" class="pick-b" style="margin-top:6px">+ Dodaj kolejny przedział</button></div>
+    <div class="grow"><span class="lbl2">Kiedy możesz? Przeciągnij palcem po osi</span><div id="pl-pick" class="pp"></div>
+     <details class="pp-man"><summary>Wpisz godziny ręcznie</summary><div id="pl-slots"></div><button type="button" id="pl-addslot" class="pick-b" style="margin-top:6px">+ Dodaj kolejny przedział</button></details></div>
     <label class="grow">Jaki trening<input id="pl-kind" maxlength="30" placeholder="Stuknij i wybierz, np. Push, BJJ, Bieganie"></label>
     <label class="grow">Siłownie / kluby (możesz wybrać kilka)<input id="pl-gym" maxlength="60" placeholder="Stuknij i wybierz albo wpisz"></label><div id="pl-gyms" class="gchs" aria-live="polite"></div>
     <label class="grow">Notatka (opcjonalnie)<input id="pl-note" maxlength="200" placeholder="np. szukam kogoś do asekuracji"></label>

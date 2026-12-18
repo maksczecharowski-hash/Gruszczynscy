@@ -932,16 +932,104 @@ function syncSlots() { const n = $('pl-slots').children.length; $('pl-slots').qu
 $('pl-addslot').onclick = () => {
   const last = [...$('pl-slots').querySelectorAll('.s-to')].pop(), st = last && last.value ? Math.min(toMin(last.value) + 60, 1380) : 1080;
   $('pl-slots').insertAdjacentHTML('beforeend', slotRow(mHM(st), mHM(Math.min(st + 120, 1439))));
-  syncSlots();
+  syncSlots(); ppDraw();
 };
-$('pl-slots').addEventListener('click', e => { const b = e.target.closest('.s-rm'); if (b) { b.parentElement.remove(); syncSlots() } });
+$('pl-slots').addEventListener('click', e => { const b = e.target.closest('.s-rm'); if (b) { b.parentElement.remove(); syncSlots(); ppDraw() } });
+$('pl-slots').addEventListener('input', () => ppDraw());
+
+// ---------- zaznaczanie czasu palcem na osi ----------
+let ppR = [], PP0 = 840, PP1 = 1380, ppDrag = null;
+const PPW = 540; // okno 9 godzin
+const ppWin = m => { PP0 = Math.max(300, Math.min(1440 - PPW, m)); PP1 = PP0 + PPW };
+const ppRead = () => [...$('pl-slots').children].map(r => [r.querySelector('.s-from').value, r.querySelector('.s-to').value])
+  .filter(([a, b]) => a && b && toMin(b) > toMin(a)).map(([a, b]) => [toMin(a), toMin(b)]);
+function ppNorm(list) {
+  const l = list.map(([a, b]) => [Math.max(0, Math.min(a, b)), Math.min(1440, Math.max(a, b))]).filter(([a, b]) => b - a >= 15).sort((x, y) => x[0] - y[0]);
+  const out = [];
+  for (const r of l) { const last = out[out.length - 1]; if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]); else out.push([...r]) }
+  return out;
+}
+function ppWrite(list) {
+  $('pl-slots').innerHTML = list.map(([a, b]) => slotRow(mHM(a), mHM(Math.min(b, 1439)))).join('');
+  syncSlots(); ppDraw();
+}
+function ppDraw() {
+  const box = $('pl-pick'); if (!box) return;
+  if (!ppDrag) ppR = ppRead();
+  const H = (PP1 - PP0) / 60, pct = m => ((m - PP0) / (PP1 - PP0) * 100).toFixed(3) + '%', wd = (a, b) => ((b - a) / (PP1 - PP0) * 100).toFixed(3) + '%';
+  // kiedy mogą inni (ten dzień)
+  const day = $('pl-day').value, others = new Map();
+  plans.filter(p => p.day === day && p.user_id !== user.id).forEach(p => { if (!others.has(p.user_id)) others.set(p.user_id, []); others.get(p.user_id).push(span(p)) });
+  const segs = []; let mx = 0;
+  for (let t = PP0; t < PP1; t += 15) {
+    const n = [...others.values()].filter(sp => sp.some(([a, b]) => a <= t && b >= t + 15)).length; mx = Math.max(mx, n);
+    const l = segs[segs.length - 1]; if (l && l.n === n) l.e = t + 15; else segs.push({ s: t, e: t + 15, n });
+  }
+  const heat = segs.filter(x => x.n).map(x => `<i style="left:${pct(x.s)};width:${wd(x.s, x.e)};--o:${(0.3 + 0.6 * x.n / mx).toFixed(2)}" title="${x.n} ${osoby(x.n)}">${(x.e - x.s) >= 60 ? x.n : ''}</i>`).join('');
+  const ticks = []; for (let t = PP0; t <= PP1; t += 60) ticks.push(`<span style="left:${pct(t)}">${t / 60}</span>`);
+  const cl = ([a, b]) => [Math.max(PP0, a), Math.min(PP1, b)];
+  const live = ppDrag && ppR[ppDrag.i] ? ppR[ppDrag.i] : null;
+  box.innerHTML = `<div class="pp-nav"><button type="button" data-ppw="-180" aria-label="Wcześniejsze godziny"${PP0 <= 300 ? ' disabled' : ''}>‹ wcześniej</button><b>${PP0 / 60}:00–${PP1 / 60}:00</b><button type="button" data-ppw="180" aria-label="Późniejsze godziny"${PP1 >= 1440 ? ' disabled' : ''}>później ›</button></div>
+    <div class="pp-top">${live ? `<span>Zaznaczasz:</span><b>${mHM(live[0])}–${mHM(live[1])}</b>` : others.size ? `<span>Białe: kiedy mogą inni (${others.size} ${osoby(others.size)})</span>` : '<span>Stuknij godzinę albo przeciągnij od–do.</span>'}</div>
+    ${others.size ? `<div class="pp-heat">${heat}</div>` : ''}
+    <div class="pp-track" id="pp-track" style="--h:${H}" role="group" aria-label="Oś dnia: zaznacz, kiedy możesz trenować">
+      ${ppR.map((r, i) => { const [a, b] = cl(r); return b - a < 5 ? '' : `<div class="pp-r" data-i="${i}" style="left:${pct(a)};width:${wd(a, b)}">${r[0] >= PP0 ? '<i class="pp-h l"></i>' : ''}${(b - a) >= 120 ? `<span>${mHM(r[0])}–${mHM(r[1])}</span>` : ''}${r[1] <= PP1 ? '<i class="pp-h r"></i>' : ''}</div>` }).join('')}
+    </div>
+    <div class="pp-ax">${ticks.join('')}</div>
+    <div class="pp-sum">${ppR.length ? ppR.map(([a, b], i) => `<span class="gch">${mHM(a)}–${mHM(b)}<button type="button" data-ppx="${i}" aria-label="Usuń ${mHM(a)}–${mHM(b)}">×</button></span>`).join('') : '<p class="pp-hint">Nic jeszcze nie zaznaczone.</p>'}</div>`;
+}
+const ppAt = (e, tr) => { const r = tr.getBoundingClientRect(); return PP0 + Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * (PP1 - PP0) };
+const snap = m => Math.round(m / 15) * 15;
+$('pl-pick').addEventListener('pointerdown', e => {
+  const tr = e.target.closest('#pp-track'); if (!tr) return;
+  e.preventDefault();
+  const r = tr.getBoundingClientRect(), pxPerMin = r.width / (PP1 - PP0), m = ppAt(e, tr), tol = 16 / pxPerMin;
+  ppR = ppRead();
+  let mode = 'new', i = -1, off = 0;
+  for (let k = 0; k < ppR.length; k++) {
+    const [a, b] = ppR[k];
+    if (b <= PP0 || a >= PP1) continue;
+    const da = a >= PP0 ? Math.abs(m - a) : 1e9, db = b <= PP1 ? Math.abs(m - b) : 1e9;
+    if (Math.min(da, db) <= tol) { mode = da < db ? 'l' : 'r'; i = k; break }
+    if (m > a && m < b) { mode = 'move'; i = k; off = m - a; break }
+  }
+  if (mode === 'new') { if (plEdit) ppR = []; const s0 = Math.floor(m / 15) * 15; ppR.push([s0, s0 + 15]); i = ppR.length - 1 }
+  ppDrag = { mode, i, start: m, off, moved: false, len: ppR[i][1] - ppR[i][0] };
+  tr.setPointerCapture && tr.setPointerCapture(e.pointerId);
+  ppDraw();
+});
+$('pl-pick').addEventListener('pointermove', e => {
+  if (!ppDrag) return;
+  const tr = $('pp-track'), m = ppAt(e, tr), d = ppDrag, R = ppR[d.i];
+  if (Math.abs(m - d.start) > 7) d.moved = true;
+  if (!d.moved) return;
+  if (d.mode === 'new') { const a = Math.floor(Math.min(d.start, m) / 15) * 15, b = Math.ceil(Math.max(d.start, m) / 15) * 15; ppR[d.i] = [a, Math.max(b, a + 15)] }
+  else if (d.mode === 'l') R[0] = Math.min(snap(m), R[1] - 30);
+  else if (d.mode === 'r') R[1] = Math.max(snap(m), R[0] + 30);
+  else { const a = Math.max(PP0, Math.min(PP1 - d.len, snap(m - d.off))); ppR[d.i] = [a, a + d.len] }
+  ppDraw();
+});
+const ppEnd = () => {
+  if (!ppDrag) return;
+  const d = ppDrag; ppDrag = null;
+  if (d.mode === 'new' && !d.moved) { const a = ppR[d.i][0]; ppR[d.i] = [a, Math.min(PP1, a + 60)] } // stuknięcie = godzina
+  if (d.mode === 'new' && ppR[d.i][1] - ppR[d.i][0] < 30) ppR[d.i][1] = ppR[d.i][0] + 30;
+  let list = ppNorm(ppR);
+  if (plEdit && list.length > 1) list = [list.find(([a, b]) => a <= ppR[d.i][0] && b >= ppR[d.i][1]) || list[0]];
+  ppWrite(list);
+};
+$('pl-pick').addEventListener('pointerup', ppEnd);
+$('pl-pick').addEventListener('pointercancel', ppEnd);
+$('pl-pick').addEventListener('click', e => { const w = e.target.closest('[data-ppw]'); if (w) { ppWin(PP0 + +w.dataset.ppw); ppDraw(); return } const b = e.target.closest('[data-ppx]'); if (b) { const l = ppRead(); l.splice(+b.dataset.ppx, 1); ppWrite(l) } });
+$('pl-day').addEventListener('change', () => ppDraw());
 function openPlanForm(p, day) {
   plEdit = p ? p.id : null;
   $('pl-f').hidden = false; document.querySelectorAll('#pl-list .pl-add').forEach(b => b.hidden = true);
   $('pl-ft').textContent = p ? 'Zmień swój przedział' : 'Kiedy możesz trenować?';
   $('pl-day').value = p ? p.day : day || selDay;
-  $('pl-slots').innerHTML = slotRow(p ? hm(p.start_time) : '17:00', p ? (p.end_time ? hm(p.end_time) : mHM(span(p)[1])) : '20:00');
-  syncSlots();
+  $('pl-slots').innerHTML = p ? slotRow(hm(p.start_time), p.end_time ? hm(p.end_time) : mHM(span(p)[1])) : '';
+  ppWin(p ? Math.floor((span(p)[0] - 60) / 60) * 60 : 840);
+  syncSlots(); ppDraw();
   $('pl-kind').value = p ? p.kind : '';
   plGyms = p ? gymsOf(p.gym) : gymsOf(LS.get('kis-gym')); $('pl-gym').value = ''; drawPlGyms();
   $('pl-note').value = p ? p.note || '' : '';
@@ -971,6 +1059,7 @@ $('pl-f').addEventListener('submit', async e => {
   const kind = clean($('pl-kind').value), msg = $('pl-msg');
   if (!kind) { msg.textContent = 'Wybierz, jaki trening.'; return }
   const slots = [...$('pl-slots').children].map(r => [r.querySelector('.s-from').value, r.querySelector('.s-to').value]);
+  if (!slots.length) { msg.textContent = 'Zaznacz na osi, kiedy możesz trenować.'; $('pl-pick').scrollIntoView({ block: 'center', behavior: RM() }); return }
   if (slots.some(([a, b]) => !a || !b)) { msg.textContent = 'Uzupełnij godziny „od” i „do”.'; return }
   if (slots.some(([a, b]) => toMin(b) <= toMin(a))) { msg.textContent = 'Godzina „do” musi być później niż „od”.'; return }
   const srt = slots.map(([a, b]) => [toMin(a), toMin(b)]).sort((x, y) => x[0] - y[0]);
