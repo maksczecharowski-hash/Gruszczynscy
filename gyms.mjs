@@ -14,7 +14,7 @@ const FIXED = [
 const RENAME = [
   [['zdrofit', 'rzeczypospolitej 14'], 'Zdrofit Total']
 ];
-const KEY = 'kis-gyms-osm2', MAX_AGE = 30 * 864e5;
+const KEY = 'kis-gyms-osm3', MAX_AGE = 30 * 864e5;
 const Q = `[out:json][timeout:30];
 area["wikidata"="Q270"]->.w;
 (
@@ -54,14 +54,53 @@ async function fetchOsm() {
         seen.add(k); out.push({ n: n.slice(0, 70), a: a.slice(0, 80), ...(lat ? { lat: +lat.toFixed(6), lon: +lon.toFixed(6) } : {}) });
       }
       out.sort((x, y) => x.n.localeCompare(y.n, 'pl'));
-      if (out.length) { osm = out; LS.set(KEY, JSON.stringify({ t: Date.now(), g: out })); return }
+      if (out.length) return out;
     } catch {}
   }
+}
+// Drugie źródło: wyszukiwarka Photon (dane OSM). Szybka i bez klucza.
+const BBOX = [20.85, 52.09, 21.28, 52.37]; // Warszawa: lon_min, lat_min, lon_max, lat_max
+async function photon(q, bbox, tag) {
+  const u = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=50&lang=default&bbox=${bbox.join(',')}${tag ? '&osm_tag=' + tag : ''}`;
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
+  try {
+    const r = await fetch(u, { signal: ctl.signal }); if (!r.ok) return [];
+    const j = await r.json();
+    return (j.features || []).map(f => {
+      const pr = f.properties || {}, [lon, lat] = (f.geometry && f.geometry.coordinates) || [];
+      const n = (pr.name || '').trim(); if (!n || !lat) return null;
+      const street = [pr.street, pr.housenumber].filter(Boolean).join(' ');
+      return { n: n.slice(0, 70), a: [street, pr.district || pr.locality].filter(Boolean).join(', ').slice(0, 80), lat: +(+lat).toFixed(6), lon: +(+lon).toFixed(6) };
+    }).filter(Boolean);
+  } catch { return [] } finally { clearTimeout(t) }
+}
+async function fetchPhoton() {
+  const [x0, y0, x1, y1] = BBOX, xm = (x0 + x1) / 2, ym = (y0 + y1) / 2;
+  const quads = [[x0, y0, xm, ym], [xm, y0, x1, ym], [x0, ym, xm, y1], [xm, ym, x1, y1]];
+  const jobs = [...quads.map(b => photon('zdrofit', b)),
+    ...['fitness', 'siłownia', 'gym', 'crossfit'].map(q => photon(q, BBOX, 'leisure:fitness_centre')),
+    ...['mma', 'boks', 'bjj', 'kickboxing', 'sztuki walki'].map(q => photon(q, BBOX)),
+    ...['zdrofit', 'fitness', 'siłownia'].map(q => photon(q, BBOX))];
+  return (await Promise.all(jobs)).flat();
+}
+// scal: ta sama nazwa w promieniu ~120 m = to samo miejsce
+function mergeGyms(...lists) {
+  const out = [];
+  for (const g of lists.flat()) {
+    if (!g || !g.n) continue;
+    const near = out.find(o => fold(o.n) === fold(g.n) && (!o.lat || !g.lat || Math.abs(o.lat - g.lat) < 0.0011 && Math.abs(o.lon - g.lon) < 0.0018));
+    if (near) { if (!near.lat && g.lat) Object.assign(near, { lat: g.lat, lon: g.lon }); if (!near.a && g.a) near.a = g.a; continue }
+    out.push({ ...g });
+  }
+  return out.sort((x, y) => x.n.localeCompare(y.n, 'pl'));
 }
 export function loadGyms() {
   if (loading) return loading;
   const fresh = fromCache();
-  loading = fresh ? Promise.resolve() : fetchOsm().finally(() => { loading = null });
+  loading = fresh ? Promise.resolve() : Promise.all([Promise.race([fetchOsm().catch(() => null), new Promise(ok => setTimeout(() => ok(null), 30000))]), fetchPhoton().catch(() => [])]).then(([a, b]) => {
+    const out = mergeGyms(a || [], b || []);
+    if (out.length) { osm = out; LS.set(KEY, JSON.stringify({ t: Date.now(), g: out })) }
+  }).finally(() => { loading = null });
   return loading;
 }
 // Siłownie wpisane wcześniej przez ekipę (z bazy) i przez Ciebie.
