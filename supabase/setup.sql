@@ -204,3 +204,7 @@ revoke all on public.app_secrets from anon, authenticated;
 
 -- Dystans dla biegania, roweru, pływania, spaceru
 alter table public.workouts add column if not exists distance_km numeric(6,2) check (distance_km > 0 and distance_km < 1000);
+
+-- Plan: kilka siłowni w jednym planie (dłuższe pole gym)
+alter table public.plans drop constraint if exists plans_gym_check;
+alter table public.plans add constraint plans_gym_check check (char_length(gym) <= 300);

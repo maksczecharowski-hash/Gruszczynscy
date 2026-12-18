@@ -468,6 +468,10 @@ summary{font-weight:600;cursor:pointer;min-height:30px}
 .rk li.r1 .val{color:var(--acc)}
 .rk-bar{height:4px;border-radius:2px;background:var(--line);margin-top:4px;overflow:hidden}
 .rk-bar i{display:block;height:100%;background:var(--acc)}
+.gchs{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px;margin-top:-4px}
+.gchs:empty{display:none}
+.gch{display:inline-flex;align-items:center;gap:2px;background:rgb(255 90 54/.15);border:1.5px solid var(--acc);border-radius:999px;padding:0 2px 0 12px;font-weight:600;font-size:14px;min-height:36px}
+.gch button{width:32px;height:32px;border:0;background:none;color:var(--ink);font-size:18px;border-radius:50%}
 .tops{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:14px 0 6px}
 .tops div{background:var(--card);border-radius:12px;padding:10px 12px;font-size:14px;color:var(--mute)}
 .tops b{display:block;color:var(--ink);font:700 24px/1.1 "Barlow Condensed",sans-serif}
@@ -674,7 +678,7 @@ body.locked{overflow:hidden}
     <label class="grow">Dzień<input id="pl-day" type="date" required></label>
     <div class="grow"><span class="lbl2">Kiedy możesz (od – do)</span><div id="pl-slots"></div><button type="button" id="pl-addslot" class="pick-b" style="margin-top:6px">+ Dodaj kolejny przedział</button></div>
     <label class="grow">Jaki trening<input id="pl-kind" maxlength="30" placeholder="Stuknij i wybierz, np. Push, BJJ, Bieganie"></label>
-    <label class="grow">Siłownia / klub (opcjonalnie)<input id="pl-gym" maxlength="80" placeholder="Stuknij i wybierz albo wpisz"></label>
+    <label class="grow">Siłownie / kluby (możesz wybrać kilka)<input id="pl-gym" maxlength="60" placeholder="Stuknij i wybierz albo wpisz"></label><div id="pl-gyms" class="gchs" aria-live="polite"></div>
     <label class="grow">Notatka (opcjonalnie)<input id="pl-note" maxlength="200" placeholder="np. szukam kogoś do asekuracji"></label>
     <div class="btns"><button type="button" id="pl-cancel">Anuluj</button><button class="pri" id="pl-save">Zapisz</button></div>
     <p id="pl-msg" class="note" role="status"></p>

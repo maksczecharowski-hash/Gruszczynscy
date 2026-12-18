@@ -722,7 +722,12 @@ const toMin = t => { const [h, m] = String(t).split(':').map(Number); return h *
 const mHM = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 const span = p => { const a = toMin(p.start_time); return [a, p.end_time ? toMin(p.end_time) : Math.min(a + 90, 1440)] };
 const osoby = n => n === 1 ? 'osoba' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? 'osoby' : 'osób';
-const sameGym = (a, b) => !!(a && b && norm(a) === norm(b));
+// plan może mieć kilka siłowni: zapisane w jednym polu, rozdzielone „ | ”
+const GSEP = ' | ';
+const gymsOf = g => String(g || '').split('|').map(x => x.trim()).filter(Boolean);
+const gymsTxt = g => gymsOf(g).join(' lub ');
+const commonGyms = (a, b) => { const B = gymsOf(b).map(norm); return gymsOf(a).filter(x => B.includes(norm(x))) };
+const sameGym = (a, b) => commonGyms(a, b).length > 0;
 const RM = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 let wkStart = monday(new Date()), selDay = K.key(new Date()), plans = [], plEdit = null, plUrls = new Map();
 
@@ -740,7 +745,7 @@ function overlapsFor(day) {
     const [a2, b2] = span(o);
     for (const m of mine) {
       const [a1, b1] = span(m), s = Math.max(a1, a2), e = Math.min(b1, b2);
-      if (e - s >= 15) out.push({ o, m, s, e, gym: sameGym(o.gym, m.gym), kind: norm(o.kind) === norm(m.kind) });
+      if (e - s >= 15) { const cg = commonGyms(o.gym, m.gym); out.push({ o, m, s, e, gym: cg.length > 0, cg, kind: norm(o.kind) === norm(m.kind) }) }
     }
   }
   return out;
@@ -758,13 +763,13 @@ function renderWeek() {
 function planItem(p, ov) {
   const o = who(p.user_id), joins = (p.plan_joins || []).map(j => j.user_id);
   const mine = p.user_id === user.id, joined = joins.includes(user.id);
-  const meta = [p.gym, p.note].filter(Boolean).map(esc).join(' · ');
+  const meta = [gymsTxt(p.gym), p.note].filter(Boolean).map(esc).join(' · ');
   const my = ov.filter(x => x.o.id === p.id);
   return `<div class="pl-it${mine ? ' mine' : ''}"><div class="pl-time">${hm(p.start_time)}<small>do ${p.end_time ? hm(p.end_time) : '?'}</small></div>
     <div class="pl-b"><button type="button" class="pl-who" data-prof="${esc(p.user_id)}">${avatar(o, plUrls.get(o.avatar_path))}${esc(mine ? 'Ty' : fullName(o))}</button>
     <span class="kind">${esc(p.kind)}</span>
     ${meta ? `<div class="pl-meta">${meta}</div>` : ''}
-    ${my.length ? `<div class="ov-tag">Pokrywa się z Tobą: ${my.map(x => mHM(x.s) + '–' + mHM(x.e) + (x.gym ? ' · ta sama siłownia' : '')).map(esc).join(', ')}</div>` : ''}
+    ${my.length ? `<div class="ov-tag">Pokrywa się z Tobą: ${my.map(x => mHM(x.s) + '–' + mHM(x.e) + (x.gym ? ' · ' + (x.cg.length === 1 ? x.cg[0] : 'wspólne siłownie') : '')).map(esc).join(', ')}</div>` : ''}
     ${joins.length ? `<div class="pl-join">${joins.map(id => { const q = who(id); return avatar(q, plUrls.get(q.avatar_path)) }).join('')}<span style="margin-left:8px">Idzie z: ${joins.map(id => esc(who(id).first_name || '?')).join(', ')}</span></div>` : ''}
     <div class="pl-act">${mine ? `<button type="button" data-ed="${esc(p.id)}">Edytuj</button><button type="button" data-rm="${esc(p.id)}">Usuń</button>`
       : joined ? `<button type="button" data-lv="${esc(p.id)}">Rezygnuję</button>` : `<button type="button" class="go" data-jn="${esc(p.id)}">Dołączam</button>`}</div></div></div>`;
@@ -801,7 +806,7 @@ function renderPlans() {
       .sort((a, b) => b.l[0].gym - a.l[0].gym || (b.l[0].e - b.l[0].s) - (a.l[0].e - a.l[0].s));
     match = `<div class="mt card"><p class="mt-h">Możesz iść z:</p>${people.map(({ id, l }) => {
       const o = who(id), x = l[0];
-      const tags = [x.gym ? `<b class="t-ok">ta sama siłownia</b>` : x.o.gym ? `<span>${esc(x.o.gym)}</span>` : '', x.kind ? `<b class="t-ok">też ${esc(x.o.kind)}</b>` : `<span>${esc(x.o.kind)}</span>`].filter(Boolean).join('');
+      const tags = [x.gym ? `<b class="t-ok">${esc(x.cg.length === 1 ? 'ta sama siłownia: ' + x.cg[0] : 'wspólne: ' + x.cg.join(', '))}</b>` : x.o.gym ? `<span>${esc(gymsTxt(x.o.gym))}</span>` : '', x.kind ? `<b class="t-ok">też ${esc(x.o.kind)}</b>` : `<span>${esc(x.o.kind)}</span>`].filter(Boolean).join('');
       return `<div class="mt-it"><button type="button" class="pl-who" data-prof="${esc(id)}">${avatar(o, plUrls.get(o.avatar_path))}</button><div class="mt-b"><b>${esc(fullName(o))}</b><span class="mt-t">${l.map(y => mHM(y.s) + '–' + mHM(y.e)).join(', ')} razem</span><span class="mt-tags">${tags}</span></div></div>`;
     }).join('')}</div>`;
   }
@@ -827,7 +832,7 @@ async function loadPlans() {
     if (pr.error) throw pr.error;
     profiles = new Map(pr.data.map(x => [x.id, x]));
     plans = pl.data;
-    addKnownGyms(plans.map(p => p.gym).filter(Boolean));
+    addKnownGyms(plans.flatMap(p => gymsOf(p.gym)));
     const need = pr.data.map(x => x.avatar_path).filter(x => x && !plUrls.has(x));
     if (need.length) (await signed(need)).forEach((v, k) => plUrls.set(k, v));
     renderPlans();
@@ -852,11 +857,24 @@ function openPlanForm(p, day) {
   $('pl-slots').innerHTML = slotRow(p ? hm(p.start_time) : '17:00', p ? (p.end_time ? hm(p.end_time) : mHM(span(p)[1])) : '20:00');
   syncSlots();
   $('pl-kind').value = p ? p.kind : '';
-  $('pl-gym').value = p ? p.gym || '' : LS.get('kis-gym') || '';
+  plGyms = p ? gymsOf(p.gym) : gymsOf(LS.get('kis-gym')); $('pl-gym').value = ''; drawPlGyms();
   $('pl-note').value = p ? p.note || '' : '';
   $('pl-msg').textContent = '';
   $('pl-f').scrollIntoView({ block: 'start', behavior: RM() });
 }
+let plGyms = [];
+function drawPlGyms() {
+  $('pl-gyms').innerHTML = plGyms.map((g, i) => `<span class="gch">${esc(g)}<button type="button" data-gx="${i}" aria-label="Usuń ${esc(g)}">×</button></span>`).join('');
+  $('pl-gym').placeholder = plGyms.length ? '+ Dodaj kolejną siłownię' : 'Stuknij i wybierz albo wpisz';
+}
+function addPlGym(v) {
+  const g = clean(v || ''); if (!g) return;
+  if (!plGyms.some(x => norm(x) === norm(g)) && plGyms.length < 6) plGyms.push(g.replace(/\|/g, '/').slice(0, 60));
+  $('pl-gym').value = ''; drawPlGyms();
+}
+// wybór z listy (zdarzenie od listy, nie zwykłe wyjście z pola) dodaje siłownię
+$('pl-gym').addEventListener('change', e => { if (!e.isTrusted) addPlGym($('pl-gym').value) });
+$('pl-gyms').addEventListener('click', e => { const b = e.target.closest('[data-gx]'); if (b) { plGyms.splice(+b.dataset.gx, 1); drawPlGyms() } });
 function closePlanForm() { $('pl-f').hidden = true; document.querySelectorAll('#pl-list .pl-add').forEach(b => b.hidden = false); plEdit = null }
 $('pl-cancel').onclick = closePlanForm;
 $('pl-prev').onclick = () => { wkStart = addDays(wkStart, -7); selDay = K.key(addDays(K.parse(selDay), -7)); plans = []; loadPlans() };
@@ -871,13 +889,16 @@ $('pl-f').addEventListener('submit', async e => {
   if (slots.some(([a, b]) => toMin(b) <= toMin(a))) { msg.textContent = 'Godzina „do” musi być później niż „od”.'; return }
   const srt = slots.map(([a, b]) => [toMin(a), toMin(b)]).sort((x, y) => x[0] - y[0]);
   if (srt.some((x, i) => i && x[0] < srt[i - 1][1])) { msg.textContent = 'Przedziały nachodzą na siebie. Połącz je w jeden.'; return }
-  const base = { day: $('pl-day').value, kind: kind.slice(0, 30), gym: clean($('pl-gym').value) || null, note: $('pl-note').value.trim() || null };
+  addPlGym($('pl-gym').value);
+  const gymStr = plGyms.join(GSEP);
+  if (gymStr.length > 300) { msg.textContent = 'Za dużo siłowni naraz. Zostaw kilka.'; return }
+  const base = { day: $('pl-day').value, kind: kind.slice(0, 30), gym: gymStr || null, note: $('pl-note').value.trim() || null };
   const rows = slots.map(([a, b]) => ({ ...base, start_time: a, end_time: b }));
   $('pl-save').disabled = true; msg.textContent = 'Zapisuję…';
   try {
     const r = plEdit ? await sb.from('plans').update(rows[0]).eq('id', plEdit) : await sb.from('plans').insert(rows);
-    if (r.error) throw r.error;
-    if (base.gym) { LS.set('kis-gym', base.gym); addKnownGyms([base.gym]) }
+    if (r.error) throw /gym_check|check constraint/i.test(r.error.message || '') ? new Error('Baza nie przyjęła tylu siłowni. Wklej krótki SQL z czatu (plans: dłuższe pole gym) albo wybierz mniej.') : r.error;
+    if (plGyms.length) { LS.set('kis-gym', plGyms[0]); addKnownGyms(plGyms) }
     wkStart = monday(K.parse(base.day)); selDay = base.day;
     closePlanForm(); await loadPlans();
     $('pl-list').scrollIntoView({ block: 'start', behavior: RM() });
