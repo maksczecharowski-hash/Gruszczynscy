@@ -845,21 +845,38 @@ function planItem(p, ov) {
 }
 function timeline(list) {
   if (!list.length) return '';
-  const mine = list.filter(p => p.user_id === user.id).map(span);
+  const mineSp = list.filter(p => p.user_id === user.id).map(span);
   let lo = Math.min(...list.map(p => span(p)[0])), hi = Math.max(...list.map(p => span(p)[1]));
   lo = Math.floor(lo / 60) * 60; hi = Math.ceil(hi / 60) * 60;
-  if (hi - lo < 360) { const c = (lo + hi) / 2; lo = Math.max(0, Math.floor((c - 180) / 60) * 60); hi = Math.min(1440, lo + 360) }
+  if (hi - lo < 240) { const c = (lo + hi) / 2; lo = Math.max(0, Math.floor((c - 120) / 60) * 60); hi = Math.min(1440, lo + 240) }
+  const hours = (hi - lo) / 60, step = hours > 8 ? 2 : 1;
   const pct = m => ((m - lo) / (hi - lo) * 100).toFixed(2) + '%', w = (a, b) => ((b - a) / (hi - lo) * 100).toFixed(2) + '%';
-  const step = hi - lo > 720 ? 180 : 120, ticks = [];
-  for (let t = lo; t <= hi; t += step) ticks.push(`<span style="left:${pct(t)}">${t / 60}</span>`);
-  const bands = mine.map(([a, b]) => `<i class="tl-band" style="left:${pct(a)};width:${w(a, b)}"></i>`).join('');
+  const grid = `style="--h:${hours}"`;
+  const ticks = []; for (let t = lo; t <= hi; t += 60 * step) ticks.push(`<span style="left:${pct(t)}">${t / 60}${hours <= 4 ? ':00' : ''}</span>`);
+  // ilu chętnych w każdym kwadransie
+  const people = new Map(); list.forEach(p => { if (!people.has(p.user_id)) people.set(p.user_id, []); people.get(p.user_id).push(span(p)) });
+  const segs = []; let best = 0;
+  for (let t = lo; t < hi; t += 15) {
+    const n = [...people.values()].filter(sp => sp.some(([a, b]) => a <= t && b >= t + 15)).length;
+    best = Math.max(best, n);
+    const last = segs[segs.length - 1];
+    if (last && last.n === n) last.e = t + 15; else segs.push({ s: t, e: t + 15, n });
+  }
+  const peak = segs.filter(x => x.n === best && best > 1);
+  const heat = segs.filter(x => x.n > 0).map(x => `<i class="tl-hs" style="left:${pct(x.s)};width:${w(x.s, x.e)};--o:${(0.18 + 0.82 * x.n / Math.max(best, 1)).toFixed(2)}">${(x.e - x.s) / (hi - lo) > 0.07 ? x.n : ''}</i>`).join('');
   const rows = list.slice().sort((x, y) => (y.user_id === user.id) - (x.user_id === user.id) || span(x)[0] - span(y)[0]).map(p => {
-    const [a, b] = span(p), o = who(p.user_id), isMe = p.user_id === user.id;
-    const ov = isMe ? '' : mine.map(([m1, m2]) => { const s = Math.max(a, m1), e = Math.min(b, m2); return e - s >= 15 ? `<i class="tl-ov" style="left:${pct(s)};width:${w(s, e)}"></i>` : '' }).join('');
-    return `<div class="tl-row"><button type="button" class="tl-who" data-prof="${esc(p.user_id)}">${avatar(o, plUrls.get(o.avatar_path), 'sm')}<span><b>${esc(isMe ? 'Ty' : o.first_name || '?')}</b><small>${hm(p.start_time)}–${mHM(b)}</small></span></button>
-      <div class="tl-track">${bands}<i class="tl-bar${isMe ? ' me' : ''}" style="left:${pct(a)};width:${w(a, b)}"></i>${ov}</div></div>`;
+    const [a, b] = span(p), o = who(p.user_id), isMe = p.user_id === user.id, wide = (b - a) / (hi - lo) > 0.22;
+    const ov = isMe ? '' : mineSp.map(([m1, m2]) => { const s = Math.max(a, m1), e = Math.min(b, m2); return e - s >= 15 ? `<i class="tl-ov" style="left:${pct(s)};width:${w(s, e)}"></i>` : '' }).join('');
+    return `<div class="tl-row"><button type="button" class="tl-who" data-prof="${esc(p.user_id)}">${avatar(o, plUrls.get(o.avatar_path), 'sm')}<b>${esc(isMe ? 'Ty' : o.first_name || '?')}</b></button>
+      <div class="tl-track" ${grid}><i class="tl-bar${isMe ? ' me' : ''}" style="left:${pct(a)};width:${w(a, b)}"></i>${ov}${wide ? `<span class="tl-t" style="left:${pct(a)};width:${w(a, b)}">${hm(p.start_time)}–${mHM(b)}</span>` : (b - lo) / (hi - lo) < 0.62 ? `<span class="tl-t out" style="left:calc(${pct(b)} + 6px)">${hm(p.start_time)}–${mHM(b)}</span>` : `<span class="tl-t out" style="right:calc(${(100 - (a - lo) / (hi - lo) * 100).toFixed(2)}% + 6px)">${hm(p.start_time)}–${mHM(b)}</span>`}</div></div>`;
   }).join('');
-  return `<div class="tl" role="img" aria-label="Oś czasu: kto kiedy może trenować">${rows}<div class="tl-row tl-axis"><span></span><div class="tl-track">${ticks.join('')}</div></div></div>`;
+  return `<div class="tl" role="img" aria-label="Oś czasu: kto kiedy może trenować">
+    ${peak.length ? `<p class="tl-best">Najwięcej osób naraz: <b>${best}</b> · ${peak.map(x => mHM(x.s) + '–' + mHM(x.e)).join(', ')}</p>` : ''}
+    <div class="tl-row tl-axis"><span></span><div class="tl-track">${ticks.join('')}</div></div>
+    <div class="tl-row tl-heat"><span class="tl-lbl">Ilu chętnych</span><div class="tl-track" ${grid}>${heat}</div></div>
+    ${rows}
+    <div class="tl-leg"><span><i class="me"></i>Ty</span><span><i></i>inni</span><span><i class="ov"></i>wspólnie z Tobą</span></div>
+  </div>`;
 }
 function renderPlans() {
   renderWeek();
@@ -882,7 +899,7 @@ function renderPlans() {
   $('pl-list').innerHTML = `<div class="pl-dh"><h3>${esc(title)}<span>${list.length ? new Set(list.map(p => p.user_id)).size + ' ' + osoby(new Set(list.map(p => p.user_id)).size) : ''}</span></h3></div>
     <button type="button" class="pl-add" data-addday="${day}"${$('pl-f').hidden ? '' : ' hidden'}>+ Dodaj, kiedy możesz trenować</button>
     ${match}
-    ${list.length ? `<p class="lbl2" style="margin:18px 0 6px">Oś czasu · pomarańczowe = wspólny czas z Tobą</p>${timeline(list)}` : '<p class="empty">Nikt jeszcze nie wpisał czasu na ten dzień.</p>'}
+    ${list.length ? `<p class="lbl2" style="margin:18px 0 6px">Kto kiedy może</p>${timeline(list)}` : '<p class="empty">Nikt jeszcze nie wpisał czasu na ten dzień.</p>'}
     ${list.length ? '<div class="pl-day">' + list.slice().sort((a, b) => span(a)[0] - span(b)[0]).map(p => planItem(p, ov)).join('') + '</div>' : ''}`;
 }
 async function loadPlans() {
