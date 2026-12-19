@@ -303,7 +303,7 @@ async function loadFeed() {
   $('team-feed').innerHTML = '<p class="empty">Ładuję treningi ekipy…</p>';
   try {
     const gym = $('team-gym').value;
-    let q = sb.from('workouts').select('*,sets(*)').order('created_at', { ascending: false }).limit(40);
+    let q = sb.from('workouts').select('*,sets(*)').gte('done_on', feedFrom()).order('created_at', { ascending: false }).limit(60);
     if (gym) q = q.eq('gym', gym);
     const [w, p, g, top, rk, act] = await Promise.all([
       q,
@@ -422,9 +422,13 @@ function renderTop(rows, urls) {
   }).join('') + '</div>' : '';
 }
 
+// zakładka Gruszczyńscy: tylko ostatni tydzień; starsze treningi zostają w profilach
+const FEED_DAYS = 7;
+const feedFrom = () => { const d = new Date(); d.setDate(d.getDate() - FEED_DAYS); return K.key(d) };
 function renderFeed(rows, urls) {
-  if (!rows.length) { $('team-feed').innerHTML = '<p class="empty">Nikt jeszcze nic nie opublikował. Zapisz serie w zakładce Trening i kliknij „Opublikuj trening”.</p>'; return }
-  $('team-feed').innerHTML = '<h3 style="margin-top:16px">Ostatnie treningi</h3>' + rows.map(w => postHTML(w, urls)).join('');
+  const note = '<p class="note feed-arch">Starsze niż tydzień treningi są w archiwum: stuknij w osobę, żeby zobaczyć całą jej historię.</p>';
+  if (!rows.length) { $('team-feed').innerHTML = '<p class="empty">W ostatnim tygodniu nikt nic nie opublikował. Zapisz serie w zakładce Trening i kliknij „Opublikuj trening”.</p>' + note; return }
+  $('team-feed').innerHTML = '<h3 style="margin-top:16px">Ostatnie treningi <span>7 dni</span></h3>' + rows.map(w => postHTML(w, urls)).join('') + note;
 }
 const postCache = new Map();
 function postHTML(w, urls) {
@@ -1446,7 +1450,7 @@ async function loadTodayTeam(force) {
   if (!force && Date.now() - dtAt < 60000) return;
   dtAt = Date.now();
   try {
-    const w = await sb.from('workouts').select('*,sets(*)').order('created_at', { ascending: false }).limit(4);
+    const w = await sb.from('workouts').select('*,sets(*)').gte('done_on', feedFrom()).order('created_at', { ascending: false }).limit(4);
     if (w.error) throw w.error;
     if (!profiles.size || w.data.some(x => !profiles.has(x.user_id))) { const p = await sb.from('profiles').select('*'); if (!p.error) profiles = new Map(p.data.map(x => [x.id, x])) }
     const ids = w.data.map(x => x.id);
