@@ -317,6 +317,13 @@ h2{font:700 30px/1.05 "Barlow Condensed",sans-serif;margin:36px 0 10px}
 .set .n{width:30px;height:30px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:600;font-size:14px;flex:none}
 .set .body{font:600 22px "Barlow Condensed",sans-serif}
 .drop-w{flex:1 1 100%}
+#roast{position:fixed;left:16px;right:16px;top:calc(18px + env(safe-area-inset-top));z-index:60;background:var(--acc);color:#fff;border-radius:16px;padding:16px 18px;box-shadow:0 12px 40px rgb(0 0 0/.5);text-align:center;cursor:pointer}
+#roast[hidden]{display:none}
+#roast b{display:block;font:800 30px/1.05 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.02em}
+#roast small{display:block;margin-top:4px;font-size:14px;opacity:.95}
+#roast.go{animation:roast .6s cubic-bezier(.2,1.4,.4,1)}
+@keyframes roast{0%{transform:translateY(-120%) rotate(-3deg)}60%{transform:translateY(6px) rotate(2deg)}80%{transform:rotate(-1.5deg)}100%{transform:none}}
+@media (prefers-reduced-motion:reduce){#roast.go{animation:none}}
 .ed-s[data-drops] .ed-ex{border-color:var(--acc)}
 .drop-t{min-height:40px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600;font-size:14px}
 .drop-t.on{border-color:var(--acc);background:rgb(255 90 54/.15);color:var(--acc2)}
@@ -964,6 +971,15 @@ $('recent').addEventListener('click',e=>{
  const n={...m,id:uid(),date:day,t:Date.now(),type:$('m-type').value};put('meals',n);toast('Dodano: '+m.name,()=>del('meals',n.id));
 });
 
+// ponad 12 powtórzeń z ciężarem: czas dołożyć
+let roastT;
+function roast(){
+ let el=$('roast');if(!el){el=document.createElement('div');el.id='roast';el.setAttribute('role','alert');el.onclick=()=>el.hidden=true;document.body.appendChild(el)}
+ el.innerHTML='<b>Zwiększ ciężar pizdo</b><small>Ponad 12 powtórzeń? To za lekko. Dołóż talerz 💪</small>';
+ el.hidden=false;el.classList.remove('go');void el.offsetWidth;el.classList.add('go');
+ if(navigator.vibrate)navigator.vibrate([60,40,60]);
+ clearTimeout(roastT);roastT=setTimeout(()=>el.hidden=true,3500);
+}
 // dropset: zrzuty ciężaru zaraz po serii
 const dropsTxt=s=>s.drops&&s.drops.length?`<small class="drs">${s.drops.map(d=>`<span class="dr">→ ${num(d[0])?f1(num(d[0])):'0'} × ${fmt(num(d[1]))}</span>`).join(' ')} <em class="drop-b">dropset</em></small>`:'';
 const dropRow=w=>`<div class="drop-r"><input type="number" inputmode="decimal" min="0" step="any" class="d-w" placeholder="kg" aria-label="Ciężar zrzutu (kg)" value="${w??''}"><span>×</span><input type="number" inputmode="numeric" min="1" step="1" class="d-r" placeholder="powt." aria-label="Powtórzenia zrzutu"><button type="button" class="x d-x" aria-label="Usuń zrzut">×</button></div>`;
@@ -985,6 +1001,7 @@ $('sf').addEventListener('submit',e=>{
  if(!$('s-drops').hidden&&!drops.length&&[...$('s-drop-rows').querySelectorAll('.d-w')].some(i=>i.value)){$('s-hint').textContent='Wpisz powtórzenia w zrzutach albo wyłącz dropset.';return}
  const v={id:uid(),date:day,t:Date.now(),ex:known?known.ex:ex,w:num($('s-w').value),r};if(drops.length)v.drops=drops;
  put('sets',v);
+ if(r>12&&v.w>0)roast();
  if(drops.length)setDrop(false);
  $('s-r').select();
 });
