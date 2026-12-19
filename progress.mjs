@@ -78,7 +78,8 @@ function drawEx() {
   chart($('prog-chart'), pts, unit);
   const best = pts.reduce((a, p) => p.v > a.v ? p : a, pts[0]);
   const first = pts[0], last = pts[pts.length - 1];
-  $('prog-stats').innerHTML = `<div>Rekord<b>${bw ? `${best.r} powt.` : `${f1(best.w)} kg × ${best.r}`}</b><small>${dm(best.date)}</small></div>
+  const e1 = bw ? 0 : Math.max(...pts.map(p => p.r <= 12 ? oneRM(p.w, p.r) : 0));
+  $('prog-stats').innerHTML = `<div>Rekord<b>${bw ? `${best.r} powt.` : `${f1(best.w)} kg × ${best.r}`}</b><small>${e1 ? '≈ maks ' + f1(Math.round(e1 * 2) / 2) + ' kg' : dm(best.date)}</small></div>
    <div>Ostatnio<b>${bw ? `${last.r} powt.` : `${f1(last.w)} kg × ${last.r}`}</b><small>${dm(last.date)}</small></div>
    <div>Od początku<b>${pts.length > 1 ? delta(first.v, last.v, unit) : '—'}</b><small>${pts.length} ${pts.length === 1 ? 'trening' : pts.length < 5 ? 'treningi' : 'treningów'}</small></div>`;
   $('prog-note').textContent = pts.length === 1 ? 'Na razie jeden trening z tym ćwiczeniem. Po następnym pojawi się linia.' : bw ? 'Ćwiczenie bez ciężaru, więc liczę najwięcej powtórzeń w serii.' : 'Najcięższa seria z każdego treningu.';
@@ -105,6 +106,34 @@ function draw() {
   $('prog-p-ex').hidden = tab !== 'ex'; $('prog-p-bw').hidden = tab !== 'bw';
   tab === 'ex' ? drawEx() : drawBw();
 }
+
+// --- kalkulator 1RM ---
+// Epley i Brzycki: średnia do 10 powtórzeń, powyżej sam Epley (mniej dokładnie)
+export const oneRM = (w, r) => { w = +w; r = Math.round(+r); if (!(w > 0) || !(r >= 1)) return 0; if (r === 1) return w; const ep = w * (1 + r / 30); return r <= 10 ? (ep + w * 36 / (37 - r)) / 2 : ep };
+const r25 = x => Math.round(x / 2.5) * 2.5;
+const PCT = [[100, 1], [95, 2], [90, 4], [85, 6], [80, 8], [75, 10], [70, 12], [65, 15], [60, 18]];
+function drawOrm() {
+  const w = parseFloat(String($('orm-w').value).replace(',', '.')), r = +$('orm-r').value, m = oneRM(w, r);
+  if (!m) { $('orm-res').innerHTML = ''; return }
+  $('orm-res').innerHTML = `<div class="orm-big"><span>Twój szacowany maks</span><b>${f1(Math.round(m * 2) / 2)} <small>kg</small></b></div>
+    ${r > 12 ? '<p class="note" style="margin:0 0 8px">Przy ponad 12 powtórzeniach wynik jest mniej dokładny. Najlepiej liczyć z serii 3–8 powtórzeń.</p>' : ''}
+    <table class="orm-t"><thead><tr><th>% maksa</th><th>Ciężar</th><th>Ok. powtórzeń</th></tr></thead><tbody>
+    ${PCT.map(([p, n]) => `<tr${n === r ? ' class="hl"' : ''}><td>${p}%</td><td>${f1(p === 100 ? Math.round(m * 2) / 2 : r25(m * p / 100))} kg</td><td>${n === 1 ? '1 (maks)' : '~' + n}</td></tr>`).join('')}
+    </tbody></table><p class="note" style="margin:8px 0 0">Ciężary zaokrąglone do 2,5 kg (talerze 1,25 kg na stronę).</p>`;
+}
+function drawMine() {
+  const best = new Map();
+  for (const s of K.allSets()) {
+    if (!(+s.w > 0) || !(+s.r >= 1) || +s.r > 12) continue;
+    const k = fold(s.ex), m = oneRM(s.w, s.r), o = best.get(k);
+    if (!o || m > o.m) best.set(k, { n: s.ex, m, w: +s.w, r: +s.r, date: s.date });
+  }
+  const l = [...best.values()].sort((a, b) => b.m - a.m).slice(0, 6);
+  $('orm-mine').innerHTML = l.length ? `<div class="orm-mine"><h4>Twoje szacowane maksy (z zapisanych serii)</h4>${l.map(x => `<button type="button" data-ow="${x.w}" data-or="${x.r}"><span>${esc(x.n)}<small>z serii ${f1(x.w)} kg × ${x.r} · ${dm(x.date)}</small></span><b>${f1(Math.round(x.m * 2) / 2)} kg</b></button>`).join('')}</div>` : '';
+}
+$('orm-w').addEventListener('input', drawOrm); $('orm-r').addEventListener('input', drawOrm);
+$('orm-mine').addEventListener('click', e => { const b = e.target.closest('[data-ow]'); if (!b) return; $('orm-w').value = b.dataset.ow; $('orm-r').value = b.dataset.or; drawOrm(); $('orm').scrollIntoView({ block: 'start', behavior: 'smooth' }) });
+addEventListener('kis-change', drawMine); drawMine();
 
 // --- zdarzenia ---
 $('prog-tabs').addEventListener('click', e => {

@@ -533,6 +533,23 @@ summary{font-weight:600;cursor:pointer;min-height:30px}
 .g-link{flex:1 1 100%;background:none;border:0;color:var(--acc2);font-weight:600;font-size:15px;min-height:44px;text-align:center;cursor:pointer}
 .g-code{font-size:24px!important;letter-spacing:.3em;text-align:center;font-weight:700}
 .g-toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 18px;font-weight:600;box-shadow:0 6px 24px rgb(0 0 0/.35)}
+.orm-f{display:flex;align-items:flex-end;gap:8px}
+.orm-f label{flex:1}
+.orm-x{font-size:22px;color:var(--mute);padding-bottom:10px}
+.orm-big{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:14px 0 8px;padding:12px 14px;background:var(--bg);border-radius:12px}
+.orm-big span{color:var(--mute);font-size:14px}
+.orm-big b{font:700 40px/1 "Barlow Condensed",sans-serif;color:var(--acc)}
+.orm-big small{font-size:18px;color:var(--ink)}
+.orm-t{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+.orm-t th{font-weight:600;color:var(--mute);font-size:12px;text-align:left;padding:4px 6px}
+.orm-t td{padding:7px 6px;border-top:1px solid var(--line)}
+.orm-t td:nth-child(2){font-weight:700}
+.orm-t td:last-child{color:var(--mute)}
+.orm-t tr.hl td{color:var(--acc2)}
+.orm-mine h4{margin:16px 0 6px;font-size:14px;color:var(--mute);font-weight:600}
+.orm-mine button{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;min-height:46px;padding:0 4px;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.orm-mine button b{font:700 20px/1 "Barlow Condensed",sans-serif;color:var(--acc)}
+.orm-mine button small{display:block;color:var(--mute);font-size:12px}
 .tops{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:14px 0 6px}
 .tops div{background:var(--card);border-radius:12px;padding:10px 12px;font-size:14px;color:var(--mute)}
 .tops b{display:block;color:var(--ink);font:700 24px/1.1 "Barlow Condensed",sans-serif}
@@ -716,6 +733,13 @@ body.locked{overflow:hidden}
     <form id="bw-f" class="bw-f" autocomplete="off"><label class="grow">Twoja waga dziś (kg)<input id="bw-kg" inputmode="decimal" placeholder="np. 82,4" maxlength="6"></label><button type="submit" class="pri" id="bw-go">Zapisz</button></form>
     <div id="bw-chart" class="pchart"></div><div id="bw-stats" class="pstats"></div><p id="bw-note" class="note"></p><ul id="bw-list" class="bw-list"></ul>
    </div>
+  </div>
+  <div id="orm" class="card">
+   <h3>Kalkulator 1RM</h3>
+   <p class="note" style="margin:0 0 10px">Ile podniesiesz na jedno powtórzenie? Wpisz serię, którą zrobiłeś.</p>
+   <div class="orm-f"><label>Ciężar (kg)<input id="orm-w" type="number" inputmode="decimal" min="0" step="any" placeholder="np. 90"></label><span class="orm-x">×</span><label>Powtórzenia<input id="orm-r" type="number" inputmode="numeric" min="1" max="30" placeholder="np. 5"></label></div>
+   <div id="orm-res"></div>
+   <div id="orm-mine"></div>
   </div>
   <div id="hist"></div>
  </section>
