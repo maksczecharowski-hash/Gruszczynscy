@@ -535,6 +535,7 @@ summary{font-weight:600;cursor:pointer;min-height:30px}
 .g-toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 18px;font-weight:600;box-shadow:0 6px 24px rgb(0 0 0/.35)}
 #orm{margin-top:18px}
 #orm+#hist{margin-top:18px}
+.orm-info{margin:12px 0 0;padding:10px 12px;background:var(--bg);border-radius:10px;font-size:13px}
 .orm-f{display:flex;align-items:flex-end;gap:8px}
 .orm-f label{flex:1}
 .orm-x{font-size:22px;color:var(--mute);padding-bottom:10px}
@@ -548,10 +549,6 @@ summary{font-weight:600;cursor:pointer;min-height:30px}
 .orm-t td:nth-child(2){font-weight:700}
 .orm-t td:last-child{color:var(--mute)}
 .orm-t tr.hl td{color:var(--acc2)}
-.orm-mine h4{margin:16px 0 6px;font-size:14px;color:var(--mute);font-weight:600}
-.orm-mine button{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;min-height:46px;padding:0 4px;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
-.orm-mine button b{font:700 20px/1 "Barlow Condensed",sans-serif;color:var(--acc)}
-.orm-mine button small{display:block;color:var(--mute);font-size:12px}
 .tops{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:14px 0 6px}
 .tops div{background:var(--card);border-radius:12px;padding:10px 12px;font-size:14px;color:var(--mute)}
 .tops b{display:block;color:var(--ink);font:700 24px/1.1 "Barlow Condensed",sans-serif}
@@ -741,7 +738,7 @@ body.locked{overflow:hidden}
    <p class="note" style="margin:0 0 10px">Ile podniesiesz na jedno powtórzenie? Wpisz serię, którą zrobiłeś.</p>
    <div class="orm-f"><label>Ciężar (kg)<input id="orm-w" type="number" inputmode="decimal" min="0" step="any" placeholder="np. 90"></label><span class="orm-x">×</span><label>Powtórzenia<input id="orm-r" type="number" inputmode="numeric" min="1" max="30" placeholder="np. 5"></label></div>
    <div id="orm-res"></div>
-   <div id="orm-mine"></div>
+   <p class="note orm-info">Działa dla ćwiczeń wielostawowych ze sztangą lub hantlami: wyciskanie, przysiad, martwy ciąg, wyciskanie żołnierskie (OHP), wiosłowanie, podciąganie i dipy z obciążeniem. Przy maszynach i ćwiczeniach izolowanych (np. biceps, wznosy, uginanie nóg) wynik nie ma sensu.</p>
   </div>
   <div id="hist"></div>
  </section>
