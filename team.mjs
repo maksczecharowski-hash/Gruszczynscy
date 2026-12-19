@@ -3,6 +3,7 @@
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { gymPicker, loadGyms, addKnownGyms, listPicker, setMyGyms } from './gyms.mjs';
 import { openAdvisor } from './advisor.mjs';
+import { weekStats, mountMap, weekStart as mmWeek } from './muscles.mjs';
 
 const $ = i => document.getElementById(i);
 const K = window.KIS;
@@ -1211,11 +1212,12 @@ async function openProfile(uid) {
   let p = mine ? me : profiles.get(uid);
   body.innerHTML = '<p class="empty">Ładuję profil…</p>';
   try {
-    const [pr, ws, st, bd] = await Promise.all([
+    const [pr, ws, st, bd, mw] = await Promise.all([
       sb.from('profiles').select('*').eq('id', uid).maybeSingle(),
       sb.from('workouts').select('*,sets(exercise,weight,reps,position)', { count: 'exact' }).eq('user_id', uid).order('done_on', { ascending: false }).order('created_at', { ascending: false }).range(0, PF_PAGE - 1),
       sb.from('sets').select('exercise,weight,reps').eq('user_id', uid).gt('weight', 0).order('weight', { ascending: false }).limit(500),
-      badgesFor(uid).catch(() => null)
+      badgesFor(uid).catch(() => null),
+      sb.from('workouts').select('done_on,kind,sets(exercise)').eq('user_id', uid).gte('done_on', mmWeek()).limit(100)
     ]);
     if (pr.error) throw pr.error;
     p = pr.data || p || who(uid);
@@ -1230,11 +1232,14 @@ async function openProfile(uid) {
       <div class="pf-stats">${stat('Waga', p.weight_kg != null ? f1(+p.weight_kg) + ' kg' : '–')}${stat('Wzrost', p.height_cm != null ? (+p.height_cm) + ' cm' : '–')}<button type="button" class="pf-goh" id="pf-goh"><span>Treningi</span><b>${total}</b><small>zobacz historię ↓</small></button></div>
       ${upd ? `<p class="note" style="margin:6px 0 0">Waga i wzrost zaktualizowane ${esc(upd)}</p>` : ''}
       ${mine ? '<div class="btns pf-act"><button type="button" class="pri" id="pf-edit">Edytuj profil</button><button type="button" id="pf-out">Wyloguj</button></div><div class="pf-push">' + (await pushButtonHTML()) + '<p id="pf-pmsg" class="note" style="margin:6px 0 0"></p></div>' : ''}
+      <h3 style="margin-top:22px">Mapa mięśni <span>ten tydzień</span></h3><div id="pf-mm"></div>
       ${bd ? badgesHTML(bd, mine) : ''}
       ${recs.length ? '<h3 style="margin-top:22px">Rekordy</h3><div class="tops">' + recs.map(r => `<div>${esc(r.exercise)}<b>${f1(+r.weight)} kg × ${+r.reps}</b></div>`).join('') + '</div>' : ''}
       <h3 style="margin-top:22px" id="pf-hist">Historia treningów <span>${total}</span></h3>
       <div id="pf-list">${work.length ? histHTML(work, urls, hst) : `<p class="empty">${mine ? 'Nie masz jeszcze opublikowanych treningów. Opublikuj trening w zakładce Trening, a pojawi się tutaj.' : 'Ta osoba nie opublikowała jeszcze żadnego treningu.'}</p>`}</div>
       ${total > work.length ? `<button type="button" class="again pf-more" id="pf-more">Pokaż starsze (${total - work.length})</button>` : ''}`;
+    { const items = []; for (const w of (mw && mw.data) || []) { if ((w.sets || []).length) w.sets.forEach(x => items.push({ date: w.done_on, ex: x.exercise })); else if (w.kind) items.push({ date: w.done_on, kind: w.kind, noSets: true }) }
+      mountMap($('pf-mm'), weekStats(items), { mine, name: p.first_name }) }
     let shown = work.length;
     $('pf-goh').onclick = () => $('pf-hist').scrollIntoView({ behavior: 'smooth', block: 'start' });
     const more = $('pf-more');
