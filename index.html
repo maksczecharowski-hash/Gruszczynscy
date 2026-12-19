@@ -316,6 +316,17 @@ h2{font:700 30px/1.05 "Barlow Condensed",sans-serif;margin:36px 0 10px}
 .x:hover{color:var(--acc2)}
 .set .n{width:30px;height:30px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:600;font-size:14px;flex:none}
 .set .body{font:600 22px "Barlow Condensed",sans-serif}
+.drop-w{flex:1 1 100%}
+.ed-s[data-drops] .ed-ex{border-color:var(--acc)}
+.drop-t{min-height:40px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600;font-size:14px}
+.drop-t.on{border-color:var(--acc);background:rgb(255 90 54/.15);color:var(--acc2)}
+#s-drops{margin-top:8px;padding:10px;border:1.5px dashed var(--acc);border-radius:12px}
+.drop-r{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) 40px;gap:6px;align-items:center;margin-top:8px}
+.drop-r span{color:var(--mute)}
+.drop-add{margin-top:8px;width:100%;min-height:40px;border-radius:10px;border:1.5px dashed var(--line);background:none;color:var(--acc2);font-weight:600}
+.item.set .drs{display:block;margin-top:2px;font-size:14px;line-height:1.5}
+.item.set .dr{color:var(--acc2);white-space:nowrap;font-weight:600}
+.drop-b{font-style:normal;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;background:var(--acc);color:#fff;border-radius:6px;padding:1px 6px;margin-left:4px;vertical-align:2px}
 .again{margin-top:8px;width:100%;border-style:dashed;color:var(--acc2)}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:18px}
 .stats div{background:var(--card);border-radius:12px;padding:10px 12px;font-size:14px;color:var(--mute)}
@@ -697,6 +708,8 @@ body.locked{overflow:hidden}
    <label class="grow">Ćwiczenie<input id="s-ex" required placeholder="Stuknij i wybierz albo wpisz"></label>
    <label>Ciężar kg<input id="s-w" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></label>
    <label>Powtórzenia<input id="s-r" type="number" inputmode="numeric" min="1" step="1" required></label>
+   <div class="drop-w"><button type="button" id="s-drop-t" class="drop-t" aria-pressed="false">⤵ Dropset</button>
+    <div id="s-drops" hidden><p class="note" style="margin:0">Zrzuty: od razu po serii, bez przerwy, z mniejszym ciężarem.</p><div id="s-drop-rows"></div><button type="button" id="s-drop-add" class="drop-add">+ Kolejny zrzut</button></div></div>
    <div class="btns"><button type="submit" class="pri">Dodaj serię</button></div>
    <p id="s-hint" class="note"></p>
   </form>
@@ -879,12 +892,12 @@ function render(){
  const all=[...S.sets.values()];
  const ss=all.filter(s=>s.date===day).sort((a,b)=>a.t-b.t);
  const exs=[];ss.forEach(s=>{if(!exs.some(e=>norm(e)===norm(s.ex)))exs.push(s.ex)});
- const vol=ss.reduce((a,s)=>a+num(s.w)*num(s.r),0);
+ const vol=ss.reduce((a,s)=>a+num(s.w)*num(s.r)+(s.drops||[]).reduce((b,d)=>b+num(d[0])*num(d[1]),0),0);
  $('tsum').innerHTML=ss.length?`<div class="stats"><div><b>${exs.length}</b>ćwiczeń</div><div><b>${ss.length}</b>serii</div><div><b>${fmt(vol)}</b>kg objętości</div></div>`:'';
  $('sets').innerHTML=exs.map(e=>{
   const l=ss.filter(s=>norm(s.ex)===norm(e));
   const pr=Math.max(0,...all.filter(s=>norm(s.ex)===norm(e)).map(s=>num(s.w)));
-  return `<div class="grp"><h3>${esc(e)}<span>${pr?'rekord '+f1(pr)+' kg':''}</span></h3>${l.map((s,i)=>`<div class="item set" data-id="${esc(s.id)}"><span class="n">${i+1}</span><span class="body">${num(s.w)?f1(num(s.w))+' kg':'bez obciążenia'} × ${fmt(num(s.r))}</span><button class="x" data-sdel aria-label="Usuń serię">×</button></div>`).join('')}<button class="again" data-again="${esc(l[l.length-1].id)}">+ Seria jak ostatnia</button></div>`;
+  return `<div class="grp"><h3>${esc(e)}<span>${pr?'rekord '+f1(pr)+' kg':''}</span></h3>${l.map((s,i)=>`<div class="item set${s.drops&&s.drops.length?' drop':''}" data-id="${esc(s.id)}"><span class="n">${i+1}</span><span class="body">${num(s.w)?f1(num(s.w))+' kg':'bez obciążenia'} × ${fmt(num(s.r))}${dropsTxt(s)}</span><button class="x" data-sdel aria-label="Usuń serię">×</button></div>`).join('')}<button class="again" data-again="${esc(l[l.length-1].id)}">+ Seria jak ostatnia</button></div>`;
  }).join('')||'<p class="empty">Brak serii na ten dzień. Wpisz ćwiczenie, ciężar i powtórzenia.</p>';
 
  const names=new Map();all.forEach(s=>names.set(norm(s.ex),s.ex));
@@ -951,11 +964,28 @@ $('recent').addEventListener('click',e=>{
  const n={...m,id:uid(),date:day,t:Date.now(),type:$('m-type').value};put('meals',n);toast('Dodano: '+m.name,()=>del('meals',n.id));
 });
 
+// dropset: zrzuty ciężaru zaraz po serii
+const dropsTxt=s=>s.drops&&s.drops.length?`<small class="drs">${s.drops.map(d=>`<span class="dr">→ ${num(d[0])?f1(num(d[0])):'0'} × ${fmt(num(d[1]))}</span>`).join(' ')} <em class="drop-b">dropset</em></small>`:'';
+const dropRow=w=>`<div class="drop-r"><input type="number" inputmode="decimal" min="0" step="any" class="d-w" placeholder="kg" aria-label="Ciężar zrzutu (kg)" value="${w??''}"><span>×</span><input type="number" inputmode="numeric" min="1" step="1" class="d-r" placeholder="powt." aria-label="Powtórzenia zrzutu"><button type="button" class="x d-x" aria-label="Usuń zrzut">×</button></div>`;
+const r25=x=>Math.max(0,Math.round(x/2.5)*2.5);
+const nextDropW=()=>{const ws=[...$('s-drop-rows').querySelectorAll('.d-w')].map(i=>num(i.value)).filter(Boolean);const base=ws.length?ws[ws.length-1]:num($('s-w').value);return base?r25(base*0.8):''};
+function setDrop(on){
+ $('s-drop-t').setAttribute('aria-pressed',on);$('s-drop-t').classList.toggle('on',on);$('s-drops').hidden=!on;
+ if(on&&!$('s-drop-rows').children.length){$('s-drop-rows').insertAdjacentHTML('beforeend',dropRow(nextDropW()));$('s-drop-rows').insertAdjacentHTML('beforeend',dropRow(nextDropW()))}
+ if(!on)$('s-drop-rows').innerHTML='';
+}
+$('s-drop-t').onclick=()=>setDrop($('s-drop-t').getAttribute('aria-pressed')!=='true');
+$('s-drop-add').onclick=()=>{$('s-drop-rows').insertAdjacentHTML('beforeend',dropRow(nextDropW()));[...$('s-drop-rows').querySelectorAll('.d-r')].pop().focus()};
+$('s-drop-rows').addEventListener('click',e=>{const b=e.target.closest('.d-x');if(b){b.parentElement.remove();if(!$('s-drop-rows').children.length)setDrop(false)}});
 $('sf').addEventListener('submit',e=>{
  e.preventDefault();
  const ex=cap($('s-ex').value),r=num($('s-r').value);if(!ex||!r)return;
  const known=[...S.sets.values()].find(s=>norm(s.ex)===norm(ex));
- put('sets',{id:uid(),date:day,t:Date.now(),ex:known?known.ex:ex,w:num($('s-w').value),r});
+ const drops=$('s-drops').hidden?[]:[...$('s-drop-rows').children].map(x=>[num(x.querySelector('.d-w').value),num(x.querySelector('.d-r').value)]).filter(d=>d[1]>0);
+ if(!$('s-drops').hidden&&!drops.length&&[...$('s-drop-rows').querySelectorAll('.d-w')].some(i=>i.value)){$('s-hint').textContent='Wpisz powtórzenia w zrzutach albo wyłącz dropset.';return}
+ const v={id:uid(),date:day,t:Date.now(),ex:known?known.ex:ex,w:num($('s-w').value),r};if(drops.length)v.drops=drops;
+ put('sets',v);
+ if(drops.length)setDrop(false);
  $('s-r').select();
 });
 $('s-ex').addEventListener('input',hint);

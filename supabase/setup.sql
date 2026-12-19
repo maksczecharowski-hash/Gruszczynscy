@@ -208,3 +208,6 @@ alter table public.workouts add column if not exists distance_km numeric(6,2) ch
 -- Plan: kilka siłowni w jednym planie (dłuższe pole gym)
 alter table public.plans drop constraint if exists plans_gym_check;
 alter table public.plans add constraint plans_gym_check check (char_length(gym) <= 300);
+
+-- Dropset: zrzuty ciężaru w serii, np. [[80,6],[60,6]]
+alter table public.sets add column if not exists drops jsonb;

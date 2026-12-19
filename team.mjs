@@ -285,6 +285,17 @@ function renderMeBtn() {
   if (!b.hidden) b.innerHTML = avatar(me, myAvatar);
 }
 
+// zapis serii; gdy w bazie nie ma jeszcze kolumny drops, zapisz bez zrzutów
+let dropsMissing = false;
+async function insertSets(rows) {
+  const has = rows.some(r => r.drops); dropsMissing = false;
+  let r = await sb.from('sets').insert(rows);
+  if (r.error && has && /drops/.test(r.error.message || '')) { dropsMissing = true; r = await sb.from('sets').insert(rows.map(({ drops, ...x }) => x)) }
+  return r;
+}
+const dropsOf = x => Array.isArray(x.drops) ? x.drops.filter(d => +d[1] > 0) : [];
+const setVol = x => (+x.weight || 0) * (+x.reps || 0) + dropsOf(x).reduce((a, d) => a + (+d[0] || 0) * (+d[1] || 0), 0);
+
 // ---------- feed ----------
 let feedAt = 0;
 async function loadFeed() {
@@ -292,14 +303,14 @@ async function loadFeed() {
   $('team-feed').innerHTML = '<p class="empty">Ładuję treningi ekipy…</p>';
   try {
     const gym = $('team-gym').value;
-    let q = sb.from('workouts').select('*,sets(exercise,weight,reps,position)').order('created_at', { ascending: false }).limit(40);
+    let q = sb.from('workouts').select('*,sets(*)').order('created_at', { ascending: false }).limit(40);
     if (gym) q = q.eq('gym', gym);
     const [w, p, g, top, rk, act] = await Promise.all([
       q,
       sb.from('profiles').select('*'),
       sb.from('workouts').select('gym').not('gym', 'is', null).order('created_at', { ascending: false }).limit(300),
       sb.from('sets').select('exercise,weight,reps,user_id').gt('weight', 0).order('weight', { ascending: false }).limit(1000),
-      sb.from('workouts').select('user_id,done_on,duration_min,sets(weight,reps)').gte('done_on', weekStart()).limit(1000),
+      sb.from('workouts').select('user_id,done_on,duration_min,sets(*)').gte('done_on', weekStart()).limit(1000),
       sb.from('workouts').select('user_id,done_on').order('done_on', { ascending: false }).limit(5000)
     ]);
     for (const r of [w, p, g, top]) if (r.error) throw r.error;
@@ -361,7 +372,7 @@ function renderRank() {
     if (!w.done_on || w.done_on < ws) continue;
     const o = by.get(w.user_id) || { id: w.user_id, n: 0, days: new Set(), vol: 0, min: 0 };
     o.n++; o.days.add(w.done_on); o.min += +w.duration_min || 0;
-    for (const s of w.sets || []) o.vol += (+s.weight || 0) * (+s.reps || 0);
+    for (const s of w.sets || []) o.vol += setVol(s);
     by.set(w.user_id, o);
   }
   const val = o => rankBy === 'v' ? o.vol : o.n;
@@ -422,7 +433,7 @@ function postHTML(w, urls) {
     const sets = (w.sets || []).slice().sort((a, b) => a.position - b.position);
     const ex = [];
     sets.forEach(s => { let e = ex.find(x => norm(x.n) === norm(s.exercise)); if (!e) ex.push(e = { n: s.exercise, l: [] }); e.l.push(s) });
-    const vol = sets.reduce((a, s) => a + (+s.weight) * (+s.reps), 0);
+    const vol = sets.reduce((a, s) => a + setVol(s), 0);
     const p = who(w.user_id), name = fullName(p);
     const when = K.parse(w.done_on).toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'short' });
     const img = w.photo_path && urls.get(w.photo_path), vid = w.video_path && urls.get(w.video_path);
@@ -432,7 +443,7 @@ function postHTML(w, urls) {
       ${w.note ? `<p style="margin:8px 0 0">${esc(w.note)}</p>` : ''}
       ${img ? `<img class="ph" src="${esc(img)}" alt="Zdjęcie z treningu: ${esc(name)}" loading="lazy">` : ''}
       ${vid ? `<video class="ph vid" src="${esc(vid)}#t=0.1" controls playsinline preload="metadata" aria-label="Filmik z treningu: ${esc(name)}"></video>` : ''}
-      <ul>${ex.map(e => `<li><b>${esc(e.n)}:</b> ${e.l.map(s => (+s.weight ? f1(+s.weight) + ' kg' : 'bez obc.') + ' × ' + (+s.reps)).join(', ')}</li>`).join('')}</ul>
+      <ul>${ex.map(e => `<li><b>${esc(e.n)}:</b> ${e.l.map(s => (+s.weight ? f1(+s.weight) + ' kg' : 'bez obc.') + ' × ' + (+s.reps) + (dropsOf(s).length ? ' ' + dropsOf(s).map(d => '→ ' + f1(+d[0]) + ' × ' + (+d[1])).join(' ') + ' (dropset)' : '')).join(', ')}</li>`).join('')}</ul>
       ${sets.length ? `<div class="vol">${sets.length} ${serie(sets.length)} · ${fmt(vol)} kg objętości</div>` : ''}
       <div class="rx" data-rx="${esc(w.id)}"></div>
       ${w.user_id === user.id ? `<button class="edit" type="button" data-edit="${esc(w.id)}">Edytuj</button>` : ''}
@@ -613,7 +624,7 @@ $('pub-f').addEventListener('submit', async e => {
       id = r.data.id; isNew = true;
     }
     setPub(day, id);
-    const ins = !sets.length ? {} : await sb.from('sets').insert(sets.map((s, i) => ({ workout_id: id, exercise: s.ex.slice(0, 60), weight: +s.w || 0, reps: Math.max(1, Math.round(+s.r || 1)), position: i })));
+    const ins = !sets.length ? {} : await insertSets(sets.map((s, i) => ({ workout_id: id, exercise: s.ex.slice(0, 60), weight: +s.w || 0, reps: Math.max(1, Math.round(+s.r || 1)), position: i, ...(s.drops && s.drops.length ? { drops: s.drops.map(d => [+d[0] || 0, Math.max(1, Math.round(+d[1] || 1))]) } : {}) })));
     if (ins.error) throw ins.error;
     if (photoBlob) {
       msg.textContent = 'Wysyłam zdjęcie…';
@@ -637,6 +648,7 @@ $('pub-f').addEventListener('submit', async e => {
     if (gym) LS.set('kis-gym', known || gym);
     photoBlob = null; $('pub-photo').value = ''; $('pub-prev').hidden = true; videoFile = null; $('pub-video').value = ''; $('pub-vprev').hidden = true; $('pub-vprev').removeAttribute('src'); $('pub-note').value = ''; $('pub-dur').value = ''; $('pub-km').value = ''; $('pub-kind').value = ''; $('lb-photo').classList.remove('on'); $('lb-video').classList.remove('on'); if (gym) addKnownGyms([known || gym]);
     msg.innerHTML = 'Opublikowano. Zobacz w zakładce <a href="#ekipa">Gruszczyńscy</a>.';
+    if (dropsMissing && sets.some(x => x.drops && x.drops.length)) msg.innerHTML += ' Zrzuty z dropsetu nie zapisały się w bazie: wklej SQL z czatu.';
     if (isNew) sb.functions.invoke('notify', { body: { workout_id: id } }).catch(() => {});
     checkNewBadges().then(nw => { if (nw.length) { const p = document.createElement('p'); p.className = 'new-bd'; p.textContent = (nw.length > 1 ? 'Nowe odznaki: ' : 'Nowa odznaka: ') + nw.map(x => x.t).join(', ') + '! Zobacz w swoim profilu.'; msg.after(p); setTimeout(() => p.remove(), 12000) } });
     renderPub(); loaded = false; dtAt = 0; loadMyWorkouts();
@@ -685,7 +697,7 @@ listPicker($('ed-kind'), { items: kindItems, newWord: 'własnego rodzaju' });
 gymPicker($('ed-gym'));
 const edKm = () => { $('ed-km-l').hidden = !DIST.includes(clean($('ed-kind').value)) };
 $('ed-kind').addEventListener('input', edKm);
-const setRow = s => `<div class="ed-s"><input class="ed-ex" maxlength="60" value="${esc(s.exercise || '')}" placeholder="Ćwiczenie" aria-label="Ćwiczenie"><input class="ed-w" type="number" inputmode="decimal" min="0" step="any" value="${s.weight != null ? +s.weight : ''}" placeholder="kg" aria-label="Ciężar kg"><input class="ed-r" type="number" inputmode="numeric" min="1" value="${s.reps != null ? +s.reps : ''}" placeholder="powt." aria-label="Powtórzenia"><button type="button" class="ed-sx" aria-label="Usuń serię">✕</button></div>`;
+const setRow = s => `<div class="ed-s"${dropsOf(s).length ? ` data-drops="${esc(JSON.stringify(dropsOf(s)))}" title="dropset: ${esc(dropsOf(s).map(d => d[0] + '×' + d[1]).join(' → '))}"` : ''}><input class="ed-ex" maxlength="60" value="${esc(s.exercise || '')}" placeholder="Ćwiczenie" aria-label="Ćwiczenie"><input class="ed-w" type="number" inputmode="decimal" min="0" step="any" value="${s.weight != null ? +s.weight : ''}" placeholder="kg" aria-label="Ciężar kg"><input class="ed-r" type="number" inputmode="numeric" min="1" value="${s.reps != null ? +s.reps : ''}" placeholder="powt." aria-label="Powtórzenia"><button type="button" class="ed-sx" aria-label="Usuń serię">✕</button></div>`;
 function edMedia() {
   const img = $('ed-img'), vid = $('ed-vid');
   const hasP = !!ED.photo || (!ED.dropPhoto && !!ED.w.photo_path), hasV = !!ED.video || (!ED.dropVideo && !!ED.w.video_path);
@@ -694,7 +706,7 @@ function edMedia() {
 }
 async function openEdit(id) {
   let w = postCache.get(id);
-  const r = await sb.from('workouts').select('*,sets(exercise,weight,reps,position)').eq('id', id).maybeSingle();
+  const r = await sb.from('workouts').select('*,sets(*)').eq('id', id).maybeSingle();
   if (r.data) w = r.data;
   if (!w || w.user_id !== user.id) return;
   Object.assign(ED, { w, photo: null, video: null, dropPhoto: false, dropVideo: false });
@@ -742,7 +754,8 @@ $('ed-f').addEventListener('submit', async e => {
     const ex = clean(r.querySelector('.ed-ex').value), wt = parseFloat(String(r.querySelector('.ed-w').value).replace(',', '.')) || 0, rp = Math.round(+r.querySelector('.ed-r').value) || 0;
     if (!ex && !wt && !rp) continue;
     if (!ex || rp < 1 || wt < 0 || wt > 1000) { msg.textContent = 'Każda seria potrzebuje nazwy ćwiczenia i liczby powtórzeń.'; r.querySelector(!ex ? '.ed-ex' : '.ed-r').focus(); return }
-    sets.push({ exercise: ex.slice(0, 60), weight: wt, reps: rp });
+    let dr = null; try { dr = r.dataset.drops ? JSON.parse(r.dataset.drops) : null } catch {}
+    sets.push({ exercise: ex.slice(0, 60), weight: wt, reps: rp, ...(dr && dr.length ? { drops: dr } : {}) });
   }
   if (!sets.length && !kind) { msg.textContent = 'Wpisz rodzaj treningu albo zostaw choć jedną serię.'; return }
   const gym = clean($('ed-gym').value) || null, known = gym && gyms.find(g => norm(g) === norm(gym));
@@ -768,7 +781,7 @@ $('ed-f').addEventListener('submit', async e => {
     const oldSets = JSON.stringify((w.sets || []).slice().sort((a, b) => a.position - b.position).map(x => [x.exercise, +x.weight, +x.reps]));
     if (oldSets !== JSON.stringify(sets.map(x => [x.exercise, x.weight, x.reps]))) {
       const d = await sb.from('sets').delete().eq('workout_id', w.id); if (d.error) throw d.error;
-      if (sets.length) { const i = await sb.from('sets').insert(sets.map((x, n) => ({ ...x, workout_id: w.id, position: n }))); if (i.error) throw i.error }
+      if (sets.length) { const i = await insertSets(sets.map((x, n) => ({ ...x, workout_id: w.id, position: n }))); if (i.error) throw i.error }
     }
     if (rm.length) sb.storage.from('photos').remove(rm).catch(() => {});
     if (gym) LS.set('kis-gym', known || gym);
@@ -1213,7 +1226,7 @@ async function openProfile(uid) {
   try {
     const [pr, ws, st, bd] = await Promise.all([
       sb.from('profiles').select('*').eq('id', uid).maybeSingle(),
-      sb.from('workouts').select('*,sets(exercise,weight,reps,position)', { count: 'exact' }).eq('user_id', uid).order('done_on', { ascending: false }).order('created_at', { ascending: false }).range(0, PF_PAGE - 1),
+      sb.from('workouts').select('*,sets(*)', { count: 'exact' }).eq('user_id', uid).order('done_on', { ascending: false }).order('created_at', { ascending: false }).range(0, PF_PAGE - 1),
       sb.from('sets').select('exercise,weight,reps').eq('user_id', uid).gt('weight', 0).order('weight', { ascending: false }).limit(500),
       badgesFor(uid).catch(() => null)
     ]);
@@ -1240,7 +1253,7 @@ async function openProfile(uid) {
     const more = $('pf-more');
     if (more) more.onclick = async () => {
       more.disabled = true; more.textContent = 'Ładuję…';
-      const r = await sb.from('workouts').select('*,sets(exercise,weight,reps,position)').eq('user_id', uid).order('done_on', { ascending: false }).order('created_at', { ascending: false }).range(shown, shown + PF_PAGE - 1);
+      const r = await sb.from('workouts').select('*,sets(*)').eq('user_id', uid).order('done_on', { ascending: false }).order('created_at', { ascending: false }).range(shown, shown + PF_PAGE - 1);
       if (r.error) { more.textContent = errText(r.error); more.disabled = false; return }
       const u2 = await signed([...r.data.map(w => w.photo_path), ...r.data.map(w => w.video_path)]);
       $('pf-list').insertAdjacentHTML('beforeend', histHTML(r.data, u2, hst));
@@ -1433,7 +1446,7 @@ async function loadTodayTeam(force) {
   if (!force && Date.now() - dtAt < 60000) return;
   dtAt = Date.now();
   try {
-    const w = await sb.from('workouts').select('*,sets(exercise,weight,reps,position)').order('created_at', { ascending: false }).limit(4);
+    const w = await sb.from('workouts').select('*,sets(*)').order('created_at', { ascending: false }).limit(4);
     if (w.error) throw w.error;
     if (!profiles.size || w.data.some(x => !profiles.has(x.user_id))) { const p = await sb.from('profiles').select('*'); if (!p.error) profiles = new Map(p.data.map(x => [x.id, x])) }
     const ids = w.data.map(x => x.id);
