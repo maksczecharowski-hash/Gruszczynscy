@@ -1028,6 +1028,10 @@ document.querySelector('.madd').addEventListener('click',e=>{const b=e.target.cl
 $('v-dzis').addEventListener('click',e=>{if(e.target.closest('#d-kc')){location.hash='#posilki';return}const b=e.target.closest('[data-qa]');if(!b)return;$('qa-msg').textContent='';const a=b.dataset.qa;if(a==='plan'){location.hash='#plan';return}history.replaceState(null,'','#posilki');route();openMeal(a)});
 $('mf').addEventListener('submit',()=>setTimeout(closeMeal,0));$('m-cancel').addEventListener('click',closeMeal);
 addEventListener('hashchange',route);route();
+// poprawka nazw: ręcznie wpisane „…smitch…” -> ćwiczenie z listy
+{const SMITH='Wyciskanie na ławce skośnej na Smithie';let ch=0;
+[...S.sets.values()].filter(x=>/smitch/i.test(x.ex||'')).forEach(x=>{S.sets.set(x.id,{...x,ex:SMITH,u:Date.now()});ch++});
+if(ch)cache();}
 fillCfg();render();
 
 // kopia zapasowa
