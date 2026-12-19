@@ -207,7 +207,7 @@ function renderProfileForm(forced) {
     ${photoPicker(myAvatar)}
     <label class="grow">Imię<input id="g-fn" required maxlength="40" autocomplete="given-name" value="${esc(fn)}"></label>
     <label class="grow">Nazwisko<input id="g-ln" required maxlength="50" autocomplete="family-name" value="${esc(ln)}"></label>
-    <label>Waga (kg)<input id="g-w" type="number" inputmode="decimal" step="0.1" min="30" max="300" placeholder="np. 82,5" value="${me && me.weight_kg != null ? esc(+me.weight_kg) : ''}"></label>
+    <label>Waga (kg)<input id="g-w" type="text" inputmode="decimal" autocomplete="off" step="0.1" min="30" max="300" placeholder="np. 82,5" value="${me && me.weight_kg != null ? esc(+me.weight_kg) : ''}"></label>
     <label>Wzrost (cm)<input id="g-h" type="number" inputmode="numeric" step="1" min="100" max="250" placeholder="np. 183" value="${me && me.height_cm != null ? esc(+me.height_cm) : ''}"></label>
     <p class="note" style="flex:1 1 100%;margin:0">Waga i wzrost są widoczne dla ekipy w Twoim profilu. Możesz je zostawić puste.</p>
     <div class="btns">${forced ? '<button type="button" id="g-out">Wyloguj</button>' : '<button type="button" id="g-x">Anuluj</button>'}<button class="pri" id="g-go">Zapisz</button></div>
@@ -697,7 +697,7 @@ listPicker($('ed-kind'), { items: kindItems, newWord: 'własnego rodzaju' });
 gymPicker($('ed-gym'));
 const edKm = () => { $('ed-km-l').hidden = !DIST.includes(clean($('ed-kind').value)) };
 $('ed-kind').addEventListener('input', edKm);
-const setRow = s => `<div class="ed-s"${dropsOf(s).length ? ` data-drops="${esc(JSON.stringify(dropsOf(s)))}" title="dropset: ${esc(dropsOf(s).map(d => d[0] + '×' + d[1]).join(' → '))}"` : ''}><input class="ed-ex" maxlength="60" value="${esc(s.exercise || '')}" placeholder="Ćwiczenie" aria-label="Ćwiczenie"><input class="ed-w" type="number" inputmode="decimal" min="0" step="any" value="${s.weight != null ? +s.weight : ''}" placeholder="kg" aria-label="Ciężar kg"><input class="ed-r" type="number" inputmode="numeric" min="1" value="${s.reps != null ? +s.reps : ''}" placeholder="powt." aria-label="Powtórzenia"><button type="button" class="ed-sx" aria-label="Usuń serię">✕</button></div>`;
+const setRow = s => `<div class="ed-s"${dropsOf(s).length ? ` data-drops="${esc(JSON.stringify(dropsOf(s)))}" title="dropset: ${esc(dropsOf(s).map(d => d[0] + '×' + d[1]).join(' → '))}"` : ''}><input class="ed-ex" maxlength="60" value="${esc(s.exercise || '')}" placeholder="Ćwiczenie" aria-label="Ćwiczenie"><input class="ed-w" type="text" inputmode="decimal" autocomplete="off" min="0" step="any" value="${s.weight != null ? +s.weight : ''}" placeholder="kg" aria-label="Ciężar kg"><input class="ed-r" type="number" inputmode="numeric" min="1" value="${s.reps != null ? +s.reps : ''}" placeholder="powt." aria-label="Powtórzenia"><button type="button" class="ed-sx" aria-label="Usuń serię">✕</button></div>`;
 function edMedia() {
   const img = $('ed-img'), vid = $('ed-vid');
   const hasP = !!ED.photo || (!ED.dropPhoto && !!ED.w.photo_path), hasV = !!ED.video || (!ED.dropVideo && !!ED.w.video_path);
