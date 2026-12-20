@@ -610,8 +610,8 @@ gymPicker($('pub-gym')); gymPicker($('pl-gym'));
 
 let photoBlob = null, videoFile = null;
 const videoLen = file => new Promise(ok => { const v = document.createElement('video'); v.preload = 'metadata'; v.muted = true; v.onloadedmetadata = () => { ok(v.duration); URL.revokeObjectURL(v.src) }; v.onerror = () => ok(NaN); v.src = URL.createObjectURL(file); setTimeout(() => ok(NaN), 8000) });
-let pubMode = 'new';
-$('pub-mode').addEventListener('click', e => { const b = e.target.closest('[data-pm]'); if (b) { pubMode = b.dataset.pm; renderPub() } });
+// klucz posta: dzień, a dla 2., 3. treningu tego dnia dzień#numer
+const pubKey = () => { const n = K.sess ? K.sess() : 1; return n > 1 ? K.day() + '#' + n : K.day() };
 function renderPub() {
   const sets = K.sets(), box = $('pub'), off = $('pub-off'), f = $('pub-f');
   box.hidden = !sets.length && !(configured && user && me);
@@ -629,11 +629,9 @@ function renderPub() {
     box2.innerHTML = exs.length > 1 ? '<span class="lbl2">Ćwiczenia w poście</span>' + exs.map(e => `<label><input type="checkbox" value="${esc(norm(e.n))}"${prev.has(norm(e.n)) ? '' : ' checked'}>${esc(e.n)}<small>${e.c} ${serie(e.c)}</small></label>`).join('') : '';
   }
   box2.hidden = exs.length < 2;
-  const had = !!pubMap()[K.day()];
-  $('pub-mode').hidden = !had;
-  if (!had) pubMode = 'new';
-  $('pub-mode').querySelectorAll('[data-pm]').forEach(b => b.classList.toggle('on', b.dataset.pm === pubMode));
-  $('pub-go').textContent = had && pubMode === 'upd' ? 'Zaktualizuj opublikowany trening' : 'Opublikuj trening';
+  const had = !!pubMap()[pubKey()], multi = K.sessCount && K.sessCount() > 1;
+  $('pub-h').textContent = (sets.length ? 'Pokaż ten trening ekipie' : 'Opublikuj trening') + (multi ? ` (Trening ${K.sess()})` : '');
+  $('pub-go').textContent = had ? (multi ? `Zaktualizuj post Treningu ${K.sess()}` : 'Zaktualizuj opublikowany trening') : 'Opublikuj trening';
   if (!$('pub-gym').value) $('pub-gym').value = LS.get('kis-gym') || '';
   renderPubKinds();
 }
@@ -673,7 +671,8 @@ $('pub-f').addEventListener('submit', async e => {
   const known = gym && gyms.find(g => norm(g) === norm(gym));
   go.disabled = true; msg.textContent = 'Publikuję…';
   try {
-    let id = pubMode === 'upd' ? pubMap()[day] : null, oldPhoto = null, oldVideo = null, isNew = false;
+    const pk = pubKey();
+    let id = pubMap()[pk], oldPhoto = null, oldVideo = null, isNew = false;
     if (id) {
       const { data } = await sb.from('workouts').select('*').eq('id', id).maybeSingle();
       if (!data) id = null; else { oldPhoto = data.photo_path; oldVideo = data.video_path }
@@ -687,7 +686,7 @@ $('pub-f').addEventListener('submit', async e => {
       const r = await sb.from('workouts').insert(row).select('id').single(); if (r.error) throw r.error;
       id = r.data.id; isNew = true;
     }
-    setPub(day, id);
+    setPub(pk, id);
     const ins = !sets.length ? {} : await insertSets(sets.map((s, i) => ({ workout_id: id, exercise: s.ex.slice(0, 60), weight: +s.w || 0, reps: Math.max(1, Math.round(+s.r || 1)), position: i, ...(s.drops && s.drops.length ? { drops: s.drops.map(d => [+d[0] || 0, Math.max(1, Math.round(+d[1] || 1))]) } : {}) })));
     if (ins.error) throw ins.error;
     if (photoBlob) {
@@ -715,7 +714,7 @@ $('pub-f').addEventListener('submit', async e => {
     if (dropsMissing && sets.some(x => x.drops && x.drops.length)) msg.innerHTML += ' Zrzuty z dropsetu nie zapisały się w bazie: wklej SQL z czatu.';
     if (isNew) sb.functions.invoke('notify', { body: { workout_id: id } }).catch(() => {});
     checkNewBadges().then(nw => { if (nw.length) { const p = document.createElement('p'); p.className = 'new-bd'; p.textContent = (nw.length > 1 ? 'Nowe odznaki: ' : 'Nowa odznaka: ') + nw.map(x => x.t).join(', ') + '! Zobacz w swoim profilu.'; msg.after(p); setTimeout(() => p.remove(), 12000) } });
-    pubMode = 'new'; renderPub(); loaded = false; dtAt = 0; loadMyWorkouts();
+    renderPub(); loaded = false; dtAt = 0; loadMyWorkouts();
   } catch (err) { msg.textContent = errText(err) }
   go.disabled = false;
 });

@@ -334,12 +334,19 @@ h2{font:700 30px/1.05 "Barlow Condensed",sans-serif;margin:36px 0 10px}
 .set .n{width:30px;height:30px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:600;font-size:14px;flex:none}
 .set .body{font:600 22px "Barlow Condensed",sans-serif}
 .drop-w{flex:1 1 100%}
+.sess{margin-top:14px;padding:12px;border:1.5px solid var(--line);border-radius:14px}
+.sess.cur{border-color:var(--acc)}
+.sess-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.sess-h b{font:700 22px/1 "Barlow Condensed",sans-serif}
+.sess-h span{font-size:13px;color:var(--acc2);font-weight:600}
+.sess-h button,.mv button{min-height:34px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600;font-size:13px}
+.mv{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:2px 0 6px}
+.sess-new{display:block;width:100%;margin-top:14px;min-height:46px;border-radius:12px;border:1.5px dashed var(--acc);background:none;color:var(--acc2);font-weight:700;font-size:15px}
 .pub-exs{flex:1 1 100%}
 .pub-exs label{display:flex!important;flex-direction:row!important;align-items:center;gap:10px;min-height:44px;padding:0 4px;border-top:1px solid var(--line);font-size:15px;color:var(--ink)}
 .pub-exs label input{width:22px;height:22px;min-height:0;accent-color:var(--acc);flex:none}
 .pub-exs label small{margin-left:auto;color:var(--mute);font-size:13px}
-.pub-mode{flex:1 1 100%}
-.pub-mode .seg{margin-top:6px}
+
 .feed-arch{text-align:center;margin:14px 0 6px}
 #roast{position:fixed;left:16px;right:16px;top:calc(18px + env(safe-area-inset-top));z-index:60;background:var(--acc);color:#fff;border-radius:16px;padding:16px 18px;box-shadow:0 12px 40px rgb(0 0 0/.5);text-align:center;cursor:pointer}
 #roast[hidden]{display:none}
@@ -760,7 +767,6 @@ body.locked{overflow:hidden}
     <img id="pub-prev" alt="Podgląd zdjęcia" hidden>
     <video id="pub-vprev" muted playsinline controls hidden></video>
     <div id="pub-exs" class="pub-exs" hidden></div>
-    <div id="pub-mode" class="pub-mode" hidden><span class="lbl2">Ten dzień jest już opublikowany</span><div class="seg"><button type="button" data-pm="new" class="on">Nowy, osobny post</button><button type="button" data-pm="upd">Zaktualizuj tamten</button></div></div>
     <div class="btns"><button type="submit" class="pri" id="pub-go">Opublikuj trening</button></div>
     <p id="pub-msg" class="note" role="status"></p>
    </form>
@@ -923,15 +929,24 @@ function render(){
  $('recent').innerHTML=rec.length?'<span class="lbl">Szybko dodaj:</span>'+rec.map(m=>`<button data-id="${esc(m.id)}">${esc(m.name)}<small>${fmt(num(m.kcal))}</small></button>`).join(''):'';
 
  const all=[...S.sets.values()];
- const ss=all.filter(s=>s.date===day).sort((a,b)=>a.t-b.t);
+ const dayAll=all.filter(s=>s.date===day).sort((a,b)=>a.t-b.t),cur=curSess(day),nums=sessNums(day);
+ const ss=dayAll.filter(s=>sn(s)===cur);
  const exs=[];ss.forEach(s=>{if(!exs.some(e=>norm(e)===norm(s.ex)))exs.push(s.ex)});
  const vol=ss.reduce((a,s)=>a+num(s.w)*num(s.r)+(s.drops||[]).reduce((b,d)=>b+num(d[0])*num(d[1]),0),0);
  $('tsum').innerHTML=ss.length?`<div class="stats"><div><b>${exs.length}</b>ćwiczeń</div><div><b>${ss.length}</b>serii</div><div><b>${fmt(vol)}</b>kg objętości</div></div>`:'';
- $('sets').innerHTML=exs.map(e=>{
-  const l=ss.filter(s=>norm(s.ex)===norm(e));
+ const multi=nums.length>1;
+ const grp=(e,l)=>{
   const pr=Math.max(0,...all.filter(s=>norm(s.ex)===norm(e)).map(s=>num(s.w)));
-  return `<div class="grp"><h3>${esc(e)}<span>${pr?'rekord '+f1(pr)+' kg':''}</span></h3>${l.map((s,i)=>`<div class="item set${s.drops&&s.drops.length?' drop':''}" data-id="${esc(s.id)}"><span class="n">${i+1}</span><span class="body">${num(s.w)?f1(num(s.w))+' kg':'bez obciążenia'} × ${fmt(num(s.r))}${dropsTxt(s)}</span><button class="x" data-sdel aria-label="Usuń serię">×</button></div>`).join('')}<button class="again" data-again="${esc(l[l.length-1].id)}">+ Seria jak ostatnia</button></div>`;
- }).join('')||'<p class="empty">Brak serii na ten dzień. Wpisz ćwiczenie, ciężar i powtórzenia.</p>';
+  const mv=multi?`<div class="mv">Przenieś do: ${nums.filter(n=>n!==sn(l[0])).map(n=>`<button type="button" data-mv="${n}" data-ex="${esc(norm(e))}" data-from="${sn(l[0])}">Trening ${n}</button>`).join('')}</div>`:'';
+  return `<div class="grp"><h3>${esc(e)}<span>${pr?'rekord '+f1(pr)+' kg':''}</span></h3>${mv}${l.map((s,i)=>`<div class="item set${s.drops&&s.drops.length?' drop':''}" data-id="${esc(s.id)}"><span class="n">${i+1}</span><span class="body">${num(s.w)?f1(num(s.w))+' kg':'bez obciążenia'} × ${fmt(num(s.r))}${dropsTxt(s)}</span><button class="x" data-sdel aria-label="Usuń serię">×</button></div>`).join('')}<button class="again" data-again="${esc(l[l.length-1].id)}">+ Seria jak ostatnia</button></div>`;
+ };
+ const blocks=nums.map(n=>{
+  const l=dayAll.filter(s=>sn(s)===n),ex=[];l.forEach(s=>{if(!ex.some(e=>norm(e)===norm(s.ex)))ex.push(s.ex)});
+  const body=ex.map(e=>grp(e,l.filter(s=>norm(s.ex)===norm(e)))).join('')||(n===cur?'<p class="empty">Ten trening jest jeszcze pusty. Dodaj pierwszą serię powyżej.</p>':'');
+  if(!multi)return body;
+  return `<section class="sess${n===cur?' cur':''}"><div class="sess-h"><b>Trening ${n}</b>${n===cur?'<span>teraz zapisujesz tutaj</span>':`<button type="button" data-sess="${n}">Wróć do tego treningu</button>`}</div>${body}</section>`;
+ }).join('');
+ $('sets').innerHTML=(blocks||'<p class="empty">Brak serii na ten dzień. Wpisz ćwiczenie, ciężar i powtórzenia.</p>')+(ss.length?`<button type="button" class="sess-new" id="sess-new">+ Kolejny trening dzisiaj</button>`:'');
 
  const names=new Map();all.forEach(s=>names.set(norm(s.ex),s.ex));
  $('exlist').innerHTML=[...names.values()].sort((a,b)=>a.localeCompare(b,'pl')).map(n=>`<option value="${esc(n)}">`).join('');
@@ -1006,6 +1021,14 @@ function roast(){
  if(navigator.vibrate)navigator.vibrate([60,40,60]);
  clearTimeout(roastT);roastT=setTimeout(()=>el.hidden=true,3500);
 }
+// kilka treningów jednego dnia: każda seria ma numer treningu (n)
+const sn=s=>+s.n||1;
+const SESS_K='kis-sess';
+const sessMap=()=>{try{return JSON.parse(localStorage.getItem(SESS_K)||'{}')}catch{return{}}};
+const maxSess=d=>Math.max(1,...[...S.sets.values()].filter(s=>s.date===d).map(sn));
+const curSess=d=>{const m=sessMap()[d];return m&&m>=1?Math.min(m,maxSess(d)+1):maxSess(d)};
+const setSess=(d,n)=>{const m=sessMap();m[d]=n;for(const k of Object.keys(m).sort().slice(0,-30))delete m[k];localStorage.setItem(SESS_K,JSON.stringify(m))};
+const sessNums=d=>{const a=[...new Set([...S.sets.values()].filter(s=>s.date===d).map(sn))];const c=curSess(d);if(!a.includes(c))a.push(c);return a.sort((x,y)=>x-y)};
 // dropset: zrzuty ciężaru zaraz po serii
 const dropsTxt=s=>s.drops&&s.drops.length?`<small class="drs">${s.drops.map(d=>`<span class="dr">→ ${num(d[0])?f1(num(d[0])):'0'} × ${fmt(num(d[1]))}</span>`).join(' ')} <em class="drop-b">dropset</em></small>`:'';
 const dropRow=w=>`<div class="drop-r"><input type="text" inputmode="decimal" autocomplete="off" min="0" step="any" class="d-w" placeholder="kg" aria-label="Ciężar zrzutu (kg)" value="${w??''}"><span>×</span><input type="number" inputmode="numeric" min="1" step="1" class="d-r" placeholder="powt." aria-label="Powtórzenia zrzutu"><button type="button" class="x d-x" aria-label="Usuń zrzut">×</button></div>`;
@@ -1025,7 +1048,7 @@ $('sf').addEventListener('submit',e=>{
  const known=[...S.sets.values()].find(s=>norm(s.ex)===norm(ex));
  const drops=$('s-drops').hidden?[]:[...$('s-drop-rows').children].map(x=>[num(x.querySelector('.d-w').value),num(x.querySelector('.d-r').value)]).filter(d=>d[1]>0);
  if(!$('s-drops').hidden&&!drops.length&&[...$('s-drop-rows').querySelectorAll('.d-w')].some(i=>i.value)){$('s-hint').textContent='Wpisz powtórzenia w zrzutach albo wyłącz dropset.';return}
- const v={id:uid(),date:day,t:Date.now(),ex:known?known.ex:ex,w:num($('s-w').value),r};if(drops.length)v.drops=drops;
+ const v={id:uid(),date:day,t:Date.now(),ex:known?known.ex:ex,w:num($('s-w').value),r};const cs=curSess(day);if(cs>1)v.n=cs;if(drops.length)v.drops=drops;
  put('sets',v);
  if(r>12&&v.w>0)roast();
  if(drops.length)setDrop(false);
@@ -1034,7 +1057,10 @@ $('sf').addEventListener('submit',e=>{
 $('s-ex').addEventListener('input',hint);
 $('sets').addEventListener('click',e=>{
  const a=e.target.closest('[data-again]');
- if(a){const s=S.sets.get(a.dataset.again);if(s)put('sets',{...s,id:uid(),date:day,t:Date.now()});return}
+ if(a){const s=S.sets.get(a.dataset.again);if(s){const v={...s,id:uid(),date:day,t:Date.now()};delete v.n;const cs=curSess(day);if(cs>1)v.n=cs;put('sets',v)}return}
+ if(e.target.closest('#sess-new')){setSess(day,maxSess(day)+1);render();$('s-ex').focus();return}
+ const sb_=e.target.closest('[data-sess]');if(sb_){setSess(day,+sb_.dataset.sess);render();return}
+ const mv=e.target.closest('[data-mv]');if(mv){const to=+mv.dataset.mv,from=+mv.dataset.from;[...S.sets.values()].filter(s=>s.date===day&&sn(s)===from&&norm(s.ex)===mv.dataset.ex).forEach(s=>{const v={...s};if(to>1)v.n=to;else delete v.n;put('sets',v)});return}
  const it=e.target.closest('.item');if(it&&e.target.closest('[data-sdel]'))del('sets',it.dataset.id);
 });
 
@@ -1044,7 +1070,7 @@ $('next').onclick=()=>{day=shift(day,1);render()};
 $('today').onclick=()=>{day=key(new Date());render()};
 
 function route(){const v={'#posilki':'posilki','#trening':'trening','#ekipa':'ekipa','#plan':'plan'}[location.hash]||'dzis';['dzis','posilki','trening','ekipa','plan'].forEach(x=>{$('v-'+x).hidden=x!==v;$('t-'+x).classList.toggle('on',x===v);if(x===v)$('t-'+x).setAttribute('aria-current','page');else $('t-'+x).removeAttribute('aria-current')});$('wk').hidden=v!=='posilki';$('daybar').hidden=!(v==='posilki'||v==='trening');if(v==='dzis'&&day!==key(new Date())){day=key(new Date());render()}if(route.last&&route.last!==v)scrollTo(0,0);route.last=v;dispatchEvent(new CustomEvent('kis-view',{detail:v}))}
-window.KIS={key,setGoals:g=>{Object.assign(S.cfg,g);saveCfg();fillCfg()},allWeights:()=>[...S.weights.values()],putWeight:(date,kg)=>{const o=[...S.weights.values()].find(x=>x.date===date);put('weights',{id:o?o.id:uid(),date,kg,t:Date.now()})},delWeight:id=>del('weights',id),exportData:()=>({meals:[...S.meals.values()],sets:[...S.sets.values()],weights:[...S.weights.values()],cfg:{...S.cfg},del:{...S.del}}),importData:d=>{S.weights=new Map((d.weights||[]).map(x=>[x.id,x]));S.meals=new Map((d.meals||[]).map(m=>[m.id,m]));S.sets=new Map((d.sets||[]).map(x=>[x.id,x]));S.cfg=Object.assign({goal:2500,prot:140,carb:0,fat:0},d.cfg||{});S.del=d.del||{};cache(true);fillCfg();render()},allSets:()=>[...S.sets.values()],goto:d=>{day=d;render();scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})},day:()=>day,sets:()=>[...S.sets.values()].filter(s=>s.date===day).sort((a,b)=>a.t-b.t),esc,f1,fmt,parse};
+window.KIS={key,setGoals:g=>{Object.assign(S.cfg,g);saveCfg();fillCfg()},allWeights:()=>[...S.weights.values()],putWeight:(date,kg)=>{const o=[...S.weights.values()].find(x=>x.date===date);put('weights',{id:o?o.id:uid(),date,kg,t:Date.now()})},delWeight:id=>del('weights',id),exportData:()=>({meals:[...S.meals.values()],sets:[...S.sets.values()],weights:[...S.weights.values()],cfg:{...S.cfg},del:{...S.del}}),importData:d=>{S.weights=new Map((d.weights||[]).map(x=>[x.id,x]));S.meals=new Map((d.meals||[]).map(m=>[m.id,m]));S.sets=new Map((d.sets||[]).map(x=>[x.id,x]));S.cfg=Object.assign({goal:2500,prot:140,carb:0,fat:0},d.cfg||{});S.del=d.del||{};cache(true);fillCfg();render()},allSets:()=>[...S.sets.values()],goto:d=>{day=d;render();scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})},day:()=>day,sess:()=>curSess(day),sessCount:()=>sessNums(day).length,sets:()=>[...S.sets.values()].filter(s=>s.date===day&&sn(s)===curSess(day)).sort((a,b)=>a.t-b.t),esc,f1,fmt,parse};
 new MutationObserver(()=>{$('d-mac').innerHTML=$('macros').innerHTML}).observe($('macros'),{childList:true,subtree:true});$('d-mac').innerHTML=$('macros').innerHTML;
 // formularz posiłku chowany pod przyciskami
 function openMeal(a){$('mf-wrap').hidden=false;if(a==='scan')$('scan-btn').click();else if(a==='ai'){if($('ai-row').hidden){$('sc-msg').textContent='Zdjęcia AI działają po zalogowaniu.';return}$('ai-photo-btn').click()}else{$('mf-wrap').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});setTimeout(()=>$('m-name').focus({preventScroll:true}),250)}}
