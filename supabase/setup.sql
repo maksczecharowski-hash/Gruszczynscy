@@ -211,3 +211,8 @@ alter table public.plans add constraint plans_gym_check check (char_length(gym) 
 
 -- Dropset: zrzuty ciężaru w serii, np. [[80,6],[60,6]]
 alter table public.sets add column if not exists drops jsonb;
+
+-- Powiadomienia o polubieniach, komentarzach i planach: każde zdarzenie wysyła się tylko raz
+create table if not exists public.notif_log (k text primary key, at timestamptz not null default now());
+alter table public.notif_log enable row level security;
+revoke all on public.notif_log from anon, authenticated;

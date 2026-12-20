@@ -57,10 +57,11 @@ async function signed(paths) {
   const out = new Map(), list = [...new Set(paths.filter(Boolean))];
   if (!list.length) return out;
   const { data } = await sb.storage.from('photos').createSignedUrls(list, 3600);
-  (data || []).forEach(d => d.signedUrl && out.set(d.path, d.signedUrl));
+  (data || []).forEach(d => { if (d.signedUrl) { out.set(d.path, d.signedUrl); avUrls.set(d.path, d.signedUrl) } });
   return out;
 }
 const initials = p => (((p && p.first_name) || '?')[0] + ((p && p.last_name) || ' ')[0]).trim().toUpperCase();
+const avUrls = new Map(); // wszystkie podpisane adresy zdjęć (do miniatur przy polubieniach)
 const avatar = (p, url, cls = '') => url
   ? `<img class="ava ${cls}" src="${esc(url)}" alt="">`
   : `<span class="ava ${cls}">${esc(initials(p))}</span>`;
@@ -473,9 +474,15 @@ $('team-gym').onchange = loadFeed;
 // ---------- reakcje (lubię to, serce) i komentarze ----------
 const RX = new Map(), CM = new Map(), cmOpen = new Set(), cmAll = new Set();
 const ICON = {
-  like: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 10v11H3V10h4zm2 11h8.5a2 2 0 0 0 2-1.6l1.4-7A2 2 0 0 0 18.9 10H14l.8-4.2A1.6 1.6 0 0 0 12 4.4L9 9.5V21z" fill="currentColor"/></svg>',
-  heart: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8 3.2 4 7 4c2.1 0 3.6 1.2 5 3 1.4-1.8 2.9-3 5-3 3.8 0 6.1 4 4.6 7.7C19.5 16.4 12 21 12 21z" fill="currentColor"/></svg>',
-  cm: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H9l-5 4v-4H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>'
+  heart: '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 20.5s-7.6-4.6-9.5-9.2C1 7.6 3.3 4 7 4c2.1 0 3.6 1.2 5 3 1.4-1.8 2.9-3 5-3 3.7 0 6 3.6 4.5 7.3-1.9 4.6-9.5 9.2-9.5 9.2z"/></svg>',
+  cm: '<svg viewBox="0 0 24 24" width="27" height="27" aria-hidden="true"><path d="M20.5 11.6a8.4 8.4 0 0 1-12.3 7.5L3.5 20.5l1.5-4.4A8.4 8.4 0 1 1 20.5 11.6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>'
+};
+// polubienie = serce albo stare „lubię to”
+const likers = r => new Set([...(r.like || []), ...(r.heart || [])]);
+const ago = t => {
+  const s = (Date.now() - new Date(t).getTime()) / 1000;
+  if (s < 60) return 'teraz'; if (s < 3600) return Math.floor(s / 60) + ' min'; if (s < 86400) return Math.floor(s / 3600) + ' godz.';
+  if (s < 7 * 86400) return Math.floor(s / 86400) + ' d'; return new Date(t).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' });
 };
 async function fillRx(ids) {
   ids = [...new Set(ids)].filter(Boolean);
@@ -497,53 +504,86 @@ function drawRx(id) {
   const els = document.querySelectorAll(`[data-rx="${CSS.escape(id)}"]`);
   if (!els.length) return;
   const r = RX.get(id) || { like: new Set(), heart: new Set() }, cms = CM.get(id) || [];
-  const names = s => [...s].map(u => u === user.id ? 'Ty' : (who(u).first_name || '?'));
-  const btn = (k, label) => { const on = r[k].has(user.id), n = r[k].size; return `<button type="button" class="rx-b ${k}${on ? ' on' : ''}" data-rk="${k}" data-w="${esc(id)}" aria-pressed="${on}" aria-label="${label}${n ? ': ' + n : ''}">${ICON[k]}<span>${n || ''}</span></button>` };
+  const L = [...likers(r)], on = L.includes(user.id);
+  const nm = u => u === user.id ? 'Ty' : (who(u).first_name || '?');
+  const ord = [...L.filter(u => u !== user.id), ...L.filter(u => u === user.id)], n = ord.length, o = n - 1;
+  const likeTxt = !n ? '' : n === 1 ? (ord[0] === user.id ? 'Lubisz to' : `Lubi to <b>${esc(nm(ord[0]))}</b>`)
+    : n === 2 ? `Lubią to <b>${esc(nm(ord[0]))}</b> i <b>${esc(nm(ord[1]))}</b>`
+    : `Lubią to <b>${esc(nm(ord[0]))}</b> i <b>${o} ${o % 10 >= 2 && o % 10 <= 4 && (o % 100 < 10 || o % 100 >= 20) ? 'inne osoby' : 'innych osób'}</b>`;
+  const faces = ord.slice(0, 3).map(u => { const p = who(u); return avatar(p, avUrls.get(p.avatar_path) || '', 'xs') }).join('');
   const shown = cmAll.has(id) ? cms : cms.slice(-2);
-  const whoTxt = [r.like.size ? 'Lubi: ' + names(r.like).join(', ') : '', r.heart.size ? 'Serce: ' + names(r.heart).join(', ') : ''].filter(Boolean).map(esc).join(' · ');
-  const html = `<div class="rx-bar">${btn('like', 'Lubię to')}${btn('heart', 'Serce')}<button type="button" class="rx-b cm${cmOpen.has(id) ? ' on' : ''}" data-cmo="${esc(id)}" aria-label="Komentarze${cms.length ? ': ' + cms.length : ''}">${ICON.cm}<span>${cms.length || ''}</span></button></div>
-    ${whoTxt ? `<p class="rx-who">${whoTxt}</p>` : ''}
-    ${cms.length > shown.length ? `<button type="button" class="cm-more" data-cmall="${esc(id)}">Pokaż wszystkie komentarze (${cms.length})</button>` : ''}
-    ${shown.map(c => `<div class="cmt"><b>${esc(c.user_id === user.id ? 'Ty' : fullName(who(c.user_id)))}</b> ${esc(c.body)}${c.user_id === user.id ? ` <button type="button" class="cm-del" data-cmdel="${esc(c.id)}" data-w="${esc(id)}">Usuń</button>` : ''}</div>`).join('')}
-    ${cmOpen.has(id) ? `<form class="cm-f" data-w="${esc(id)}"><input maxlength="500" placeholder="Napisz komentarz…" aria-label="Komentarz" required><button>Wyślij</button></form>` : ''}`;
-  els.forEach(el => { el.innerHTML = html });
+  const me_ = me || {}, myAv = avatar(me_, myAvatar, 'xs');
+  const html = `<div class="rx-bar">
+      <button type="button" class="ig-b heart${on ? ' on' : ''}" data-like="${esc(id)}" aria-pressed="${on}" aria-label="${on ? 'Cofnij polubienie' : 'Polub'}">${ICON.heart}</button>
+      <button type="button" class="ig-b cm" data-cmo="${esc(id)}" aria-label="Skomentuj">${ICON.cm}</button>
+    </div>
+    ${likeTxt ? `<p class="ig-likes">${faces ? `<span class="ig-faces">${faces}</span>` : ''}<span>${likeTxt}</span></p>` : ''}
+    ${cms.length > shown.length ? `<button type="button" class="ig-more" data-cmall="${esc(id)}">Zobacz wszystkie komentarze (${cms.length})</button>` : ''}
+    ${shown.map(c => `<div class="ig-c"><p><button type="button" class="ig-n" data-prof="${esc(c.user_id)}">${esc(c.user_id === user.id ? (me_.first_name || 'Ty') : fullName(who(c.user_id)))}</button> ${esc(c.body)}</p><small>${esc(ago(c.created_at))}${c.user_id === user.id ? ` · <button type="button" class="ig-del" data-cmdel="${esc(c.id)}" data-w="${esc(id)}">Usuń</button>` : ''}</small></div>`).join('')}
+    <form class="ig-f" data-w="${esc(id)}">${myAv}<input maxlength="500" placeholder="Dodaj komentarz…" aria-label="Dodaj komentarz" enterkeyhint="send"><button type="submit" disabled>Opublikuj</button></form>`;
+  els.forEach(el => {
+    const old = el.querySelector('.ig-f input'), keep = old && old.value, foc = old && document.activeElement === old;
+    el.innerHTML = html;
+    if (keep) { const ni = el.querySelector('.ig-f input'); ni.value = keep; el.querySelector('.ig-f button').disabled = false; if (foc) ni.focus() }
+  });
 }
+const notify = body => sb.functions.invoke('notify', { body }).catch(() => {});
+async function setLike(id, want, fromTap) {
+  const r = RX.get(id); if (!r) return;
+  const had = likers(r).has(user.id);
+  if (want === had) return;
+  if (want) r.heart.add(user.id); else { r.heart.delete(user.id); r.like.delete(user.id) }
+  drawRx(id);
+  const q = want ? await sb.from('reactions').insert({ workout_id: id, kind: 'heart' })
+    : await sb.from('reactions').delete().eq('workout_id', id).eq('user_id', user.id).in('kind', ['heart', 'like']);
+  if (q.error && !/duplicate/i.test(q.error.message || '')) { if (want) r.heart.delete(user.id); else r.heart.add(user.id); drawRx(id); return }
+  if (want) { const w = postCache.get(id); if (w && w.user_id !== user.id) notify({ type: 'like', workout_id: id }) }
+}
+function heartBurst(post, x, y) {
+  const h = document.createElement('span'); h.className = 'ig-burst'; h.innerHTML = ICON.heart;
+  const r = post.getBoundingClientRect(); h.style.left = (x - r.left) + 'px'; h.style.top = (y - r.top) + 'px';
+  post.appendChild(h); setTimeout(() => h.remove(), 900);
+}
+// podwójne stuknięcie w post = polub
+let lastTap = { t: 0, x: 0, y: 0, el: null };
+document.addEventListener('pointerup', e => {
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  const post = e.target.closest('.post'); if (!post || !user) return;
+  if (e.target.closest('button,a,input,textarea,video,form,label,select,.ig-c')) return;
+  const rx = post.querySelector('[data-rx]'); if (!rx) return;
+  const now = Date.now();
+  if (lastTap.el === post && now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40) {
+    lastTap = { t: 0, x: 0, y: 0, el: null };
+    heartBurst(post, e.clientX, e.clientY); setLike(rx.dataset.rx, true, true);
+    if (navigator.vibrate) navigator.vibrate(15);
+  } else lastTap = { t: now, x: e.clientX, y: e.clientY, el: post };
+});
 document.addEventListener('click', async e => {
-  const b = e.target.closest('[data-rk],[data-cmo],[data-cmall],[data-cmdel]');
+  const b = e.target.closest('[data-like],[data-cmo],[data-cmall],[data-cmdel]');
   if (!b || !user || !sb) return;
-  const id = b.dataset.w || b.dataset.cmo || b.dataset.cmall;
-  if (b.dataset.cmo) {
-    if (cmOpen.has(id)) cmOpen.delete(id); else cmOpen.add(id);
-    drawRx(id);
-    const inp = document.querySelector(`.cm-f[data-w="${CSS.escape(id)}"] input`); if (inp) inp.focus();
-    return;
-  }
+  const id = b.dataset.w || b.dataset.like || b.dataset.cmo || b.dataset.cmall;
+  if (b.dataset.like) { const on = likers(RX.get(id) || {}).has(user.id); setLike(id, !on); if (!on) { b.classList.add('pop'); } return }
+  if (b.dataset.cmo) { const inp = b.closest('[data-rx]').querySelector('.ig-f input'); if (inp) inp.focus(); return }
   if (b.dataset.cmall) { cmAll.add(id); drawRx(id); return }
   if (b.dataset.cmdel) {
     const l = CM.get(id) || [], i = l.findIndex(c => c.id === b.dataset.cmdel); if (i < 0) return;
     const [c] = l.splice(i, 1); drawRx(id);
     const r = await sb.from('comments').delete().eq('id', c.id);
     if (r.error) { l.splice(i, 0, c); drawRx(id) }
-    return;
   }
-  const k = b.dataset.rk, r = RX.get(id); if (!r || b.dataset.busy) return;
-  const on = r[k].has(user.id);
-  if (on) r[k].delete(user.id); else r[k].add(user.id);
-  drawRx(id);
-  const q = on ? await sb.from('reactions').delete().eq('workout_id', id).eq('user_id', user.id).eq('kind', k)
-    : await sb.from('reactions').insert({ workout_id: id, kind: k });
-  if (q.error && !/duplicate/i.test(q.error.message || '')) { if (on) r[k].add(user.id); else r[k].delete(user.id); drawRx(id) }
 });
+document.addEventListener('input', e => { const f = e.target.closest('.ig-f'); if (f) f.querySelector('button').disabled = !e.target.value.trim() });
 document.addEventListener('submit', async e => {
-  const f = e.target.closest('.cm-f'); if (!f) return;
+  const f = e.target.closest('.ig-f'); if (!f) return;
   e.preventDefault();
   const id = f.dataset.w, inp = f.querySelector('input'), body = inp.value.trim(); if (!body) return;
-  inp.disabled = true;
+  inp.disabled = true; f.querySelector('button').disabled = true;
   const r = await sb.from('comments').insert({ workout_id: id, body: body.slice(0, 500) }).select('id,workout_id,user_id,body,created_at').single();
-  if (r.error) { inp.disabled = false; inp.value = body; inp.placeholder = errText(r.error); return }
+  if (r.error) { inp.disabled = false; inp.placeholder = errText(r.error); return }
+  inp.value = '';
   if (!CM.has(id)) CM.set(id, []);
   CM.get(id).push(r.data); cmAll.add(id); drawRx(id);
-  const ni = document.querySelector(`.cm-f[data-w="${CSS.escape(id)}"] input`); if (ni) ni.focus();
+  const w = postCache.get(id); if (w && w.user_id !== user.id) notify({ type: 'comment', comment_id: r.data.id });
 });
 
 // ---------- publikowanie treningu ----------
@@ -1089,9 +1129,10 @@ $('pl-f').addEventListener('submit', async e => {
   const rows = slots.map(([a, b]) => ({ ...base, start_time: a, end_time: b }));
   $('pl-save').disabled = true; msg.textContent = 'Zapisuję…';
   try {
-    const r = plEdit ? await sb.from('plans').update(rows[0]).eq('id', plEdit) : await sb.from('plans').insert(rows);
+    const r = plEdit ? await sb.from('plans').update(rows[0]).eq('id', plEdit) : await sb.from('plans').insert(rows).select('id');
     if (r.error) throw /gym_check|check constraint/i.test(r.error.message || '') ? new Error('Baza nie przyjęła tylu siłowni. Wklej krótki SQL z czatu (plans: dłuższe pole gym) albo wybierz mniej.') : r.error;
     if (plGyms.length) { LS.set('kis-gym', plGyms[0]); addKnownGyms(plGyms) }
+    if (!plEdit && r.data && r.data.length) notify({ type: 'plan', plan_ids: r.data.map(x => x.id) });
     wkStart = monday(K.parse(base.day)); selDay = base.day;
     closePlanForm(); await loadPlans();
     $('pl-list').scrollIntoView({ block: 'start', behavior: RM() });
