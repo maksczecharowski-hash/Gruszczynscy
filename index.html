@@ -334,6 +334,12 @@ h2{font:700 30px/1.05 "Barlow Condensed",sans-serif;margin:36px 0 10px}
 .set .n{width:30px;height:30px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:600;font-size:14px;flex:none}
 .set .body{font:600 22px "Barlow Condensed",sans-serif}
 .drop-w{flex:1 1 100%}
+.pub-exs{flex:1 1 100%}
+.pub-exs label{display:flex!important;flex-direction:row!important;align-items:center;gap:10px;min-height:44px;padding:0 4px;border-top:1px solid var(--line);font-size:15px;color:var(--ink)}
+.pub-exs label input{width:22px;height:22px;min-height:0;accent-color:var(--acc);flex:none}
+.pub-exs label small{margin-left:auto;color:var(--mute);font-size:13px}
+.pub-mode{flex:1 1 100%}
+.pub-mode .seg{margin-top:6px}
 .feed-arch{text-align:center;margin:14px 0 6px}
 #roast{position:fixed;left:16px;right:16px;top:calc(18px + env(safe-area-inset-top));z-index:60;background:var(--acc);color:#fff;border-radius:16px;padding:16px 18px;box-shadow:0 12px 40px rgb(0 0 0/.5);text-align:center;cursor:pointer}
 #roast[hidden]{display:none}
@@ -753,6 +759,8 @@ body.locked{overflow:hidden}
      <input id="pub-photo" type="file" accept="image/*" hidden><input id="pub-video" type="file" accept="video/*" hidden></div>
     <img id="pub-prev" alt="Podgląd zdjęcia" hidden>
     <video id="pub-vprev" muted playsinline controls hidden></video>
+    <div id="pub-exs" class="pub-exs" hidden></div>
+    <div id="pub-mode" class="pub-mode" hidden><span class="lbl2">Ten dzień jest już opublikowany</span><div class="seg"><button type="button" data-pm="new" class="on">Nowy, osobny post</button><button type="button" data-pm="upd">Zaktualizuj tamten</button></div></div>
     <div class="btns"><button type="submit" class="pri" id="pub-go">Opublikuj trening</button></div>
     <p id="pub-msg" class="note" role="status"></p>
    </form>

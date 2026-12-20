@@ -610,6 +610,8 @@ gymPicker($('pub-gym')); gymPicker($('pl-gym'));
 
 let photoBlob = null, videoFile = null;
 const videoLen = file => new Promise(ok => { const v = document.createElement('video'); v.preload = 'metadata'; v.muted = true; v.onloadedmetadata = () => { ok(v.duration); URL.revokeObjectURL(v.src) }; v.onerror = () => ok(NaN); v.src = URL.createObjectURL(file); setTimeout(() => ok(NaN), 8000) });
+let pubMode = 'new';
+$('pub-mode').addEventListener('click', e => { const b = e.target.closest('[data-pm]'); if (b) { pubMode = b.dataset.pm; renderPub() } });
 function renderPub() {
   const sets = K.sets(), box = $('pub'), off = $('pub-off'), f = $('pub-f');
   box.hidden = !sets.length && !(configured && user && me);
@@ -618,7 +620,20 @@ function renderPub() {
   if (!configured) { off.textContent = 'Publikowanie zadziała, gdy ekipa zostanie podłączona (zakładka Gruszczyńscy).'; f.hidden = true; return }
   if (!user || !me) { off.textContent = 'Zaloguj się, żeby pokazać ten trening ekipie.'; f.hidden = true; return }
   off.textContent = ''; f.hidden = false;
-  $('pub-go').textContent = pubMap()[K.day()] ? 'Zaktualizuj opublikowany trening' : 'Opublikuj trening';
+  // które ćwiczenia z dnia idą do posta + nowy post czy aktualizacja
+  const exs = []; sets.forEach(x => { const e = exs.find(y => norm(y.n) === norm(x.ex)); if (e) e.c++; else exs.push({ n: x.ex, c: 1 }) });
+  const box2 = $('pub-exs'), key = K.day() + '|' + exs.map(e => norm(e.n)).join(',');
+  if (box2.dataset.key !== key) {
+    const prev = new Set([...box2.querySelectorAll('input:not(:checked)')].map(i => i.value));
+    box2.dataset.key = key;
+    box2.innerHTML = exs.length > 1 ? '<span class="lbl2">Ćwiczenia w poście</span>' + exs.map(e => `<label><input type="checkbox" value="${esc(norm(e.n))}"${prev.has(norm(e.n)) ? '' : ' checked'}>${esc(e.n)}<small>${e.c} ${serie(e.c)}</small></label>`).join('') : '';
+  }
+  box2.hidden = exs.length < 2;
+  const had = !!pubMap()[K.day()];
+  $('pub-mode').hidden = !had;
+  if (!had) pubMode = 'new';
+  $('pub-mode').querySelectorAll('[data-pm]').forEach(b => b.classList.toggle('on', b.dataset.pm === pubMode));
+  $('pub-go').textContent = had && pubMode === 'upd' ? 'Zaktualizuj opublikowany trening' : 'Opublikuj trening';
   if (!$('pub-gym').value) $('pub-gym').value = LS.get('kis-gym') || '';
   renderPubKinds();
 }
@@ -644,8 +659,11 @@ $('pub-video').addEventListener('change', async e => {
 
 $('pub-f').addEventListener('submit', async e => {
   e.preventDefault();
-  const sets = K.sets(), day = K.day(), msg = $('pub-msg'), go = $('pub-go');
+  const day = K.day(), msg = $('pub-msg'), go = $('pub-go');
   if (!user) return;
+  const off = new Set([...$('pub-exs').querySelectorAll('input:not(:checked)')].map(i => i.value));
+  const sets = K.sets().filter(x => $('pub-exs').hidden || !off.has(norm(x.ex)));
+  if (K.sets().length && !sets.length) { msg.textContent = 'Zaznacz przynajmniej jedno ćwiczenie do posta.'; return }
   const kind = pubKindVal().slice(0, 30) || null, dur = Math.round(+$('pub-dur').value) || null;
   const km = DIST.includes(kind) ? Math.round(parseFloat(String($('pub-km').value).replace(',', '.')) * 100) / 100 || null : null;
   if (km != null && !(km > 0 && km < 1000)) { msg.textContent = 'Dystans: wpisz liczbę kilometrów, np. 5,2.'; return }
@@ -655,7 +673,7 @@ $('pub-f').addEventListener('submit', async e => {
   const known = gym && gyms.find(g => norm(g) === norm(gym));
   go.disabled = true; msg.textContent = 'Publikuję…';
   try {
-    let id = pubMap()[day], oldPhoto = null, oldVideo = null, isNew = false;
+    let id = pubMode === 'upd' ? pubMap()[day] : null, oldPhoto = null, oldVideo = null, isNew = false;
     if (id) {
       const { data } = await sb.from('workouts').select('*').eq('id', id).maybeSingle();
       if (!data) id = null; else { oldPhoto = data.photo_path; oldVideo = data.video_path }
@@ -697,7 +715,7 @@ $('pub-f').addEventListener('submit', async e => {
     if (dropsMissing && sets.some(x => x.drops && x.drops.length)) msg.innerHTML += ' Zrzuty z dropsetu nie zapisały się w bazie: wklej SQL z czatu.';
     if (isNew) sb.functions.invoke('notify', { body: { workout_id: id } }).catch(() => {});
     checkNewBadges().then(nw => { if (nw.length) { const p = document.createElement('p'); p.className = 'new-bd'; p.textContent = (nw.length > 1 ? 'Nowe odznaki: ' : 'Nowa odznaka: ') + nw.map(x => x.t).join(', ') + '! Zobacz w swoim profilu.'; msg.after(p); setTimeout(() => p.remove(), 12000) } });
-    renderPub(); loaded = false; dtAt = 0; loadMyWorkouts();
+    pubMode = 'new'; renderPub(); loaded = false; dtAt = 0; loadMyWorkouts();
   } catch (err) { msg.textContent = errText(err) }
   go.disabled = false;
 });
