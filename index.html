@@ -1048,6 +1048,7 @@ addEventListener('hashchange',route);route();
 // poprawka nazw: ręcznie wpisane „…smitch…” -> ćwiczenie z listy
 {const SMITH='Wyciskanie na ławce skośnej na Smithie';let ch=0;
 [...S.sets.values()].filter(x=>/smitch/i.test(x.ex||'')).forEach(x=>{S.sets.set(x.id,{...x,ex:SMITH,u:Date.now()});ch++});
+[...S.sets.values()].filter(x=>x.ex==='Allahy (spięcia na wyciągu klęcząc)'||x.ex==='Allachy').forEach(x=>{S.sets.set(x.id,{...x,ex:'Allahy',u:Date.now()});ch++});
 if(ch)cache();}
 fillCfg();render();
 

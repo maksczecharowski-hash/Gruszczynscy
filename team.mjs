@@ -265,6 +265,7 @@ async function afterAuth() {
   profiles.set(me.id, me);
   hideGate(); renderBar(); renderMeBtn(); aiVisible(); checkNewBadges(); syncNow(); renderPushBanner(); setHello();
   if (!LS.get('kis-adv-' + user.id)) { LS.set('kis-adv-' + user.id, '1'); openAdvisor({ first: true }) } if (view === 'dzis') loadTodayTeam(true); renderPub(); planGate(); loaded = false; loadGyms(); loadMyWorkouts();
+  sb.from('sets').update({ exercise: 'Allahy' }).eq('user_id', user.id).in('exercise', ['Allahy (spięcia na wyciągu klęcząc)', 'Allachy']).then(() => {}, () => {});
   sb.from('sets').update({ exercise: 'Wyciskanie na ławce skośnej na Smithie' }).eq('user_id', user.id).ilike('exercise', '%smitch%').then(() => {}, () => {}); // poprawka ręcznie wpisanej nazwy
   sb.from('workouts').select('gym').not('gym', 'is', null).limit(500).then(r => r.data && addKnownGyms(r.data.filter(x => x.gym).map(x => x.gym.trim())));
   if (view === 'ekipa') loadFeed();
