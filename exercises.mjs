@@ -6,7 +6,7 @@ const fold = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u030
 
 const CATALOG = {
   'Klatka': ['Wyciskanie leżąc', 'Wyciskanie na ławce skośnej', 'Wyciskanie na ławce skośnej na Smithie', 'Wyciskanie hantli leżąc', 'Wyciskanie hantli na skosie', 'Rozpiętki z hantlami', 'Rozpiętki na maszynie', 'Krzyżowanie linek (brama)', 'Pompki', 'Dipy (pompki na poręczach)', 'Dipy na maszynie'],
-  'Plecy': ['Martwy ciąg', 'Martwy ciąg sumo', 'Martwy ciąg rumuński', 'Podciąganie nachwytem', 'Podciąganie podchwytem', 'Wiosłowanie sztangą', 'Wiosłowanie hantlem', 'Ściąganie drążka wyciągu górnego', 'Przyciąganie linki wyciągu dolnego', 'Szrugsy (unoszenie barków)'],
+  'Plecy': ['Martwy ciąg', 'Martwy ciąg sumo', 'Martwy ciąg rumuński', 'Podciąganie nachwytem', 'Podciąganie podchwytem', 'Wiosłowanie sztangą', 'Wiosłowanie hantlem', 'Wiosłowanie na maszynie', 'Ściąganie drążka wyciągu górnego', 'Przyciąganie linki wyciągu dolnego', 'Szrugsy (unoszenie barków)'],
   'Nogi': ['Przysiad ze sztangą', 'Przysiad z pasem', 'Przysiad przedni', 'Przysiad bułgarski', 'Goblet squat', 'Wypychanie nogami na suwnicy', 'Wykroki', 'Prostowanie nóg na maszynie', 'Uginanie nóg na maszynie', 'Hip thrust', 'Wspięcia na palce (łydki)'],
   'Barki': ['Wyciskanie żołnierskie (OHP)', 'Wyciskanie hantli nad głowę', 'Wznosy bokiem', 'Wznosy w przód', 'Face pull', 'Odwrotne rozpiętki'],
   'Ramiona': ['Uginanie ramion ze sztangą', 'Uginanie ramion z hantlami', 'Uginanie młotkowe', 'Wyciskanie francuskie', 'Prostowanie ramion na wyciągu górnym', 'Prostowanie ramion na wyciągu dolnym', 'Wyciskanie wąsko'],
@@ -14,7 +14,7 @@ const CATALOG = {
   'Inne': ['Kettlebell swing', 'Burpees', 'Thruster']
 };
 const KEYS = {
-  'Wyciskanie leżąc': 'ława ławka płaska bench sztanga klata', 'Wyciskanie na ławce skośnej': 'skos incline ława', 'Dipy na maszynie': 'dip dipsy poręcze maszyna triceps klata', 'Rozpiętki na maszynie': 'butterfly pec deck maszyna klata rozpietki fly', 'Wyciskanie na ławce skośnej na Smithie': 'skos skosie incline smith smitch suwnica maszyna ława', 'Wyciskanie hantli leżąc': 'ława hantle',
+  'Wyciskanie leżąc': 'ława ławka płaska bench sztanga klata', 'Wyciskanie na ławce skośnej': 'skos incline ława', 'Dipy na maszynie': 'dip dipsy poręcze maszyna triceps klata', 'Wiosłowanie na maszynie': 'wioslowanie maszyna row hammer plecy przyciąganie', 'Rozpiętki na maszynie': 'butterfly pec deck maszyna klata rozpietki fly', 'Wyciskanie na ławce skośnej na Smithie': 'skos skosie incline smith smitch suwnica maszyna ława', 'Wyciskanie hantli leżąc': 'ława hantle',
   'Martwy ciąg': 'mc deadlift', 'Martwy ciąg sumo': 'mc deadlift', 'Martwy ciąg rumuński': 'rdl mc', 'Przysiad ze sztangą': 'squat przysiady',
   'Przysiad przedni': 'front squat', 'Przysiad z pasem': 'pas belt squat przysiady', 'Wyciskanie żołnierskie (OHP)': 'barki stojąc nad głowę', 'Podciąganie nachwytem': 'drążek pull up',
   'Podciąganie podchwytem': 'drążek chin up', 'Wypychanie nogami na suwnicy': 'suwnica leg press', 'Dipy (pompki na poręczach)': 'poręcze',
