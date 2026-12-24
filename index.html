@@ -334,6 +334,24 @@ h2{font:700 30px/1.05 "Barlow Condensed",sans-serif;margin:36px 0 10px}
 .set .n{width:30px;height:30px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:600;font-size:14px;flex:none}
 .set .body{font:600 22px "Barlow Condensed",sans-serif}
 .drop-w{flex:1 1 100%}
+.rest-pick{flex:1 1 100%;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.rest-pick span{margin-right:2px}
+.rest-pick button{min-height:34px;padding:0 10px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600;font-size:13px;font-variant-numeric:tabular-nums}
+.rest-pick button.on{border-color:var(--acc);background:rgb(255 90 54/.15);color:var(--acc2)}
+#rest-bar{position:fixed;left:10px;right:10px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:12;border-radius:16px;background:#26272c;box-shadow:0 10px 30px rgb(0 0 0/.5);overflow:hidden;cursor:default}
+#rest-bar[hidden]{display:none}
+#rest-bar .rb-fill{position:absolute;inset:0;background:rgb(255 90 54/.22);transform-origin:left;transform:scaleX(0);transition:transform .25s linear}
+#rest-bar .rb-in{position:relative;display:flex;align-items:center;gap:6px;padding:8px 8px 8px 16px}
+#rest-bar .rb-l{font-size:13px;color:var(--mute);margin-right:2px}
+#rest-bar .rb-t{font:700 30px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;flex:1}
+#rest-bar button{min-height:42px;min-width:48px;padding:0 10px;border-radius:12px;border:0;background:rgb(255 255 255/.08);color:var(--ink);font-weight:700;font-size:15px}
+#rest-bar .rb-x{background:none;color:var(--acc2)}
+#rest-bar.done{background:var(--acc);cursor:pointer;animation:rbdone .5s ease}
+#rest-bar.done .rb-l,#rest-bar.done .rb-t{color:#fff}
+#rest-bar.done .rb-fill{display:none}
+#rest-bar.done button{display:none}
+@keyframes rbdone{0%{transform:scale(.96)}50%{transform:scale(1.03)}100%{transform:none}}
+body.resting #toast{bottom:calc(150px + env(safe-area-inset-bottom))}
 .sess{margin-top:14px;padding:12px;border:1.5px solid var(--line);border-radius:14px}
 .sess.cur{border-color:var(--acc)}
 .sess-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
@@ -749,6 +767,7 @@ body.locked{overflow:hidden}
    <div class="drop-w"><button type="button" id="s-drop-t" class="drop-t" aria-pressed="false">⤵ Dropset</button>
     <div id="s-drops" hidden><p class="note" style="margin:0">Zrzuty: od razu po serii, bez przerwy, z mniejszym ciężarem.</p><div id="s-drop-rows"></div><button type="button" id="s-drop-add" class="drop-add">+ Kolejny zrzut</button></div></div>
    <div class="btns"><button type="submit" class="pri">Dodaj serię</button></div>
+   <div class="rest-pick" id="rest-pick" role="group" aria-label="Przerwa po serii"><span>Przerwa po serii</span></div>
    <p id="s-hint" class="note"></p>
   </form>
   <datalist id="exlist"></datalist>
@@ -1049,7 +1068,7 @@ $('sf').addEventListener('submit',e=>{
  const drops=$('s-drops').hidden?[]:[...$('s-drop-rows').children].map(x=>[num(x.querySelector('.d-w').value),num(x.querySelector('.d-r').value)]).filter(d=>d[1]>0);
  if(!$('s-drops').hidden&&!drops.length&&[...$('s-drop-rows').querySelectorAll('.d-w')].some(i=>i.value)){$('s-hint').textContent='Wpisz powtórzenia w zrzutach albo wyłącz dropset.';return}
  const v={id:uid(),date:day,t:Date.now(),ex:known?known.ex:ex,w:num($('s-w').value),r};const cs=curSess(day);if(cs>1)v.n=cs;if(drops.length)v.drops=drops;
- put('sets',v);
+ put('sets',v);dispatchEvent(new CustomEvent('kis-set',{detail:v}));
  if(r>12&&v.w>0)roast();
  if(drops.length)setDrop(false);
  $('s-r').select();
@@ -1057,7 +1076,7 @@ $('sf').addEventListener('submit',e=>{
 $('s-ex').addEventListener('input',hint);
 $('sets').addEventListener('click',e=>{
  const a=e.target.closest('[data-again]');
- if(a){const s=S.sets.get(a.dataset.again);if(s){const v={...s,id:uid(),date:day,t:Date.now()};delete v.n;const cs=curSess(day);if(cs>1)v.n=cs;put('sets',v)}return}
+ if(a){const s=S.sets.get(a.dataset.again);if(s){const v={...s,id:uid(),date:day,t:Date.now()};delete v.n;const cs=curSess(day);if(cs>1)v.n=cs;put('sets',v);dispatchEvent(new CustomEvent('kis-set',{detail:v}))}return}
  if(e.target.closest('#sess-new')){setSess(day,maxSess(day)+1);render();$('s-ex').focus();return}
  const sb_=e.target.closest('[data-sess]');if(sb_){setSess(day,+sb_.dataset.sess);render();return}
  const mv=e.target.closest('[data-mv]');if(mv){const to=+mv.dataset.mv,from=+mv.dataset.from;[...S.sets.values()].filter(s=>s.date===day&&sn(s)===from&&norm(s.ex)===mv.dataset.ex).forEach(s=>{const v={...s};if(to>1)v.n=to;else delete v.n;put('sets',v)});return}
@@ -1140,5 +1159,6 @@ if('serviceWorker' in navigator){
 <script type="module" src="exercises.mjs"></script>
 <script type="module" src="timer.mjs"></script>
 <script type="module" src="progress.mjs"></script>
+<script type="module" src="rest.mjs"></script>
 </body>
 </html>
