@@ -690,6 +690,52 @@ body.locked{overflow:hidden}
 .tp{display:flex!important;align-items:center;gap:6px;margin-top:4px}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
 </style>
+<style>
+/* ===== Grafit Pro: posty ===== */
+.post{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:0;margin:12px 0;overflow:hidden}
+.post>*{margin-left:14px;margin-right:14px}
+.post>.ph{margin-left:0;margin-right:0}
+.post-top{display:flex;align-items:center;padding:14px 0 8px}
+.post-top .post-h{display:flex;align-items:center;gap:11px;width:auto;flex:1;min-width:0}
+.post-top .post-h .ava{width:42px;height:42px}
+.post-top .post-h b{display:block;font:700 16px/1.2 Barlow,sans-serif}
+.post-top .post-h small{display:block;color:var(--mute);font-size:13px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.post-t{margin:0 14px 6px;font:700 22px/1.15 "Barlow Condensed",sans-serif}
+.post-n{margin:0 14px 10px;font-size:15px;line-height:1.4;color:var(--ink)}
+.poststats{display:grid;grid-template-columns:repeat(var(--n),1fr);margin:4px 14px 12px!important;background:var(--card2,#232429);border-radius:12px;overflow:hidden}
+.poststats div{padding:9px 12px;border-left:1px solid var(--line)}
+.poststats div:first-child{border-left:0}
+.poststats small{display:block;color:var(--mute);font-size:11px;letter-spacing:.07em;text-transform:uppercase}
+.poststats b{display:block;font:700 24px/1.15 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.post .ph{width:100%;border-radius:0;margin:0;max-height:520px;display:block}
+.pex{padding:8px 0 2px}
+.pe{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}
+.pe:first-child{border-top:0}
+.pe-n{flex:0 0 38%;font-weight:600;font-size:14px;line-height:1.3;padding-top:3px}
+.pe-s{display:flex;flex-wrap:wrap;gap:5px}
+.sc{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;background:#26272d;border-radius:8px;padding:4px 7px;white-space:nowrap}
+.sc i{font-style:normal;color:var(--acc2);margin-left:4px}
+.sc.pr{background:rgb(255 204 77/.16);color:#ffcc4d}
+.post .rx{padding-bottom:4px}
+.post .ig-f{margin-left:0;margin-right:0}
+.post-own{display:flex;gap:8px;padding:2px 0 14px}
+.post-own .edit,.post-own .del{margin:0}
+.ph-it .post{border:0;border-radius:0;margin:0}
+/* ===== Grafit Pro: trening ===== */
+.grp.wkx{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px 10px;margin-top:14px}
+.wk-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:6px}
+.wk-h b{font:700 22px/1.1 "Barlow Condensed",sans-serif}
+.wk-h span{font-size:13px;color:var(--mute);white-space:nowrap}
+.wk-row{display:grid!important;grid-template-columns:34px 1fr 1fr 1fr 36px;align-items:center;gap:4px;min-height:46px;border-bottom:0!important;border-top:1px solid var(--line)}
+.wk-th{min-height:26px;border-top:0;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--mute);font-weight:600}
+.wk-row .n{width:26px!important;height:26px!important;border-radius:8px!important;font-size:12px!important}
+.wk-row .pv{color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
+.wk-row .kg,.wk-row .rp{font:700 20px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.wk-row.top .kg{color:#ffcc4d}
+.wk-row .x{justify-self:end}
+.wk-row .drs{grid-column:2/-1;margin:-4px 0 8px!important;font-size:13px!important}
+.grp.wkx .again{margin-top:6px}
+</style>
 </head>
 <body>
 <div id="splash" aria-hidden="true"><div class="sp-in"><div class="sp-w"><span style="--i:0">G</span><span style="--i:1">r</span><span style="--i:2">u</span><span style="--i:3">s</span><span style="--i:4">z</span><span style="--i:5">c</span><span style="--i:6">z</span><span style="--i:7">y</span><span style="--i:8">ń</span><span style="--i:9">s</span><span style="--i:10">c</span><span style="--i:11">y</span></div><div class="sp-bar"><i></i></div></div></div>
@@ -957,7 +1003,14 @@ function render(){
  const grp=(e,l)=>{
   const pr=Math.max(0,...all.filter(s=>norm(s.ex)===norm(e)).map(s=>num(s.w)));
   const mv=multi?`<div class="mv">Przenieś do: ${nums.filter(n=>n!==sn(l[0])).map(n=>`<button type="button" data-mv="${n}" data-ex="${esc(norm(e))}" data-from="${sn(l[0])}">Trening ${n}</button>`).join('')}</div>`:'';
-  return `<div class="grp"><h3>${esc(e)}<span>${pr?'rekord '+f1(pr)+' kg':''}</span></h3>${mv}${l.map((s,i)=>`<div class="item set${s.drops&&s.drops.length?' drop':''}" data-id="${esc(s.id)}"><span class="n">${i+1}</span><span class="body">${num(s.w)?f1(num(s.w))+' kg':'bez obciążenia'} × ${fmt(num(s.r))}${dropsTxt(s)}</span><button class="x" data-sdel aria-label="Usuń serię">×</button></div>`).join('')}<button class="again" data-again="${esc(l[l.length-1].id)}">+ Seria jak ostatnia</button></div>`;
+  // poprzedni trening z tym ćwiczeniem: serie po kolei, do kolumny „Poprz.”
+  const pd=all.filter(s=>norm(s.ex)===norm(e)&&s.date<day).map(s=>s.date).sort().pop();
+  const prev=pd?all.filter(s=>norm(s.ex)===norm(e)&&s.date===pd).sort((a,b)=>a.t-b.t):[];
+  const pv=i=>prev[i]?`${num(prev[i].w)?f1(num(prev[i].w)):'BW'}×${fmt(num(prev[i].r))}`:'–';
+  return `<div class="grp wkx"><div class="wk-h"><b>${esc(e)}</b><span>${pr?'rekord '+f1(pr)+' kg':''}</span></div>${mv}
+   <div class="wk-row wk-th"><span>Seria</span><span>Poprz.</span><span>kg</span><span>Powt.</span><span></span></div>
+   ${l.map((s,i)=>`<div class="item set wk-row${s.drops&&s.drops.length?' drop':''}${num(s.w)&&num(s.w)>=pr?' top':''}" data-id="${esc(s.id)}"><span class="n">${i+1}</span><span class="pv">${pv(i)}</span><span class="kg">${num(s.w)?f1(num(s.w)):'BW'}</span><span class="rp">${fmt(num(s.r))}</span><button class="x" data-sdel aria-label="Usuń serię">×</button>${dropsTxt(s)}</div>`).join('')}
+   <button class="again" data-again="${esc(l[l.length-1].id)}">+ Seria jak ostatnia</button></div>`;
  };
  const blocks=nums.map(n=>{
   const l=dayAll.filter(s=>sn(s)===n),ex=[];l.forEach(s=>{if(!ex.some(e=>norm(e)===norm(s.ex)))ex.push(s.ex)});

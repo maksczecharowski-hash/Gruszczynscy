@@ -326,6 +326,7 @@ async function loadFeed() {
     const urls = await signed([...w.data.map(x => x.photo_path), ...w.data.map(x => x.video_path), ...p.data.map(x => x.avatar_path)]);
     rankRows = rk.error ? null : rk.data; rankUrls = urls; renderRank();
     memAct = act.error ? [] : act.data; renderMembers();
+    prMap.clear(); top.data.forEach(r => { const k = prKey(r.user_id, r.exercise); if (!prMap.has(k) || +r.weight > prMap.get(k)) prMap.set(k, +r.weight) });
     renderTop(top.data, urls);
     renderFeed(w.data, urls);
     fillRx(w.data.map(x => x.id));
@@ -434,29 +435,40 @@ function renderFeed(rows, urls) {
   $('team-feed').innerHTML = '<h3 style="margin-top:16px">Ostatnie treningi <span>7 dni</span></h3>' + rows.map(w => postHTML(w, urls)).join('') + note;
 }
 const postCache = new Map();
+// rekordy: najcięższa seria danej osoby w danym ćwiczeniu (z danych „Rekordy ekipy”)
+const prMap = new Map();
+const prKey = (u, e) => u + '|' + norm(e);
 function postHTML(w, urls) {
   postCache.set(w.id, w);
-  {
-    const sets = (w.sets || []).slice().sort((a, b) => a.position - b.position);
-    const ex = [];
-    sets.forEach(s => { let e = ex.find(x => norm(x.n) === norm(s.exercise)); if (!e) ex.push(e = { n: s.exercise, l: [] }); e.l.push(s) });
-    const vol = sets.reduce((a, s) => a + setVol(s), 0);
-    const p = who(w.user_id), name = fullName(p);
-    const when = K.parse(w.done_on).toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'short' });
-    const img = w.photo_path && urls.get(w.photo_path), vid = w.video_path && urls.get(w.video_path);
-    return `<article class="post">
-      <button type="button" class="post-h" data-prof="${esc(w.user_id)}">${avatar(p, urls.get(p.avatar_path))}<div><b>${esc(name)}</b><small>${esc(when)}</small></div></button>
-      ${w.kind ? `<span class="kind">${esc(kindLabel(w))}</span>` : w.duration_min ? `<span class="kind">${+w.duration_min} min</span>` : ''}${w.gym ? `<span class="gym">${esc(w.gym)}</span>` : ''}
-      ${w.note ? `<p style="margin:8px 0 0">${esc(w.note)}</p>` : ''}
-      ${img ? `<img class="ph" src="${esc(img)}" alt="Zdjęcie z treningu: ${esc(name)}" loading="lazy">` : ''}
-      ${vid ? `<video class="ph vid" src="${esc(vid)}#t=0.1" controls playsinline preload="metadata" aria-label="Filmik z treningu: ${esc(name)}"></video>` : ''}
-      <ul>${ex.map(e => `<li><b>${esc(e.n)}:</b> ${e.l.map(s => (+s.weight ? f1(+s.weight) + ' kg' : 'bez obc.') + ' × ' + (+s.reps) + (dropsOf(s).length ? ' ' + dropsOf(s).map(d => '→ ' + f1(+d[0]) + ' × ' + (+d[1])).join(' ') + ' (dropset)' : '')).join(', ')}</li>`).join('')}</ul>
-      ${sets.length ? `<div class="vol">${sets.length} ${serie(sets.length)} · ${fmt(vol)} kg objętości</div>` : ''}
-      <div class="rx" data-rx="${esc(w.id)}"></div>
-      ${w.user_id === user.id ? `<button class="edit" type="button" data-edit="${esc(w.id)}">Edytuj</button>` : ''}
-      ${w.user_id === user.id ? `<button class="del" type="button" data-del="${esc(w.id)}" data-photo="${esc(w.photo_path || '')}" data-video="${esc(w.video_path || '')}">Usuń post</button>` : ''}
-    </article>`;
-  }
+  const sets = (w.sets || []).slice().sort((a, b) => a.position - b.position);
+  const ex = [];
+  sets.forEach(s => { let e = ex.find(x => norm(x.n) === norm(s.exercise)); if (!e) ex.push(e = { n: s.exercise, l: [] }); e.l.push(s) });
+  const vol = sets.reduce((a, s) => a + setVol(s), 0);
+  const p = who(w.user_id), name = fullName(p);
+  const fresh = Date.now() - new Date(w.created_at || 0).getTime() < 3 * 864e5 && K.parse(w.done_on).toDateString() === new Date(w.created_at || 0).toDateString();
+  const when = fresh ? ago(w.created_at) : K.parse(w.done_on).toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'short' });
+  const img = w.photo_path && urls.get(w.photo_path), vid = w.video_path && urls.get(w.video_path);
+  const min = +w.duration_min || 0, km = +w.distance_km || 0;
+  const title = [w.kind || (sets.length ? 'Trening' : ''), km ? f1(km) + ' km' : ''].filter(Boolean).join(' · ');
+  const st = [min ? ['Czas', min >= 60 ? `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}` : min + ' min'] : null,
+    vol ? ['Objętość', fmt(vol) + ' kg'] : km && min ? ['Tempo', (() => { const q = min / km; return Math.floor(q) + ':' + String(Math.round((q % 1) * 60)).padStart(2, '0') + ' /km' })()] : null,
+    sets.length ? ['Serie', String(sets.length)] : null].filter(Boolean);
+  const chip = s => {
+    const wt = +s.weight || 0, pr = wt > 0 && prMap.get(prKey(w.user_id, s.exercise)) <= wt;
+    const dr = dropsOf(s).map(d => `<i>↓${f1(+d[0])}×${+d[1]}</i>`).join('');
+    return `<span class="sc${pr ? ' pr' : ''}${dr ? ' dr' : ''}">${pr ? '🏆 ' : ''}${wt ? f1(wt) : 'BW'}×${+s.reps}${dr}</span>`;
+  };
+  return `<article class="post">
+    <div class="post-top"><button type="button" class="post-h" data-prof="${esc(w.user_id)}">${avatar(p, urls.get(p.avatar_path))}<div><b>${esc(name)}</b><small>${esc(when)}${w.gym ? ` · 📍 ${esc(w.gym)}` : ''}</small></div></button></div>
+    ${title ? `<p class="post-t">${esc(title)}</p>` : ''}
+    ${w.note ? `<p class="post-n">${esc(w.note)}</p>` : ''}
+    ${st.length ? `<div class="poststats vol" style="--n:${st.length}">${st.map(([a, b]) => `<div><small>${a}</small><b>${esc(b)}</b></div>`).join('')}</div>` : ''}
+    ${img ? `<img class="ph" src="${esc(img)}" alt="Zdjęcie z treningu: ${esc(name)}" loading="lazy">` : ''}
+    ${vid ? `<video class="ph vid" src="${esc(vid)}#t=0.1" controls playsinline preload="metadata" aria-label="Filmik z treningu: ${esc(name)}"></video>` : ''}
+    ${ex.length ? `<div class="pex">${ex.map(e => `<div class="pe"><span class="pe-n">${esc(e.n)}</span><span class="pe-s">${e.l.map(chip).join('')}</span></div>`).join('')}</div>` : ''}
+    <div class="rx" data-rx="${esc(w.id)}"></div>
+    ${w.user_id === user.id ? `<div class="post-own"><button class="edit" type="button" data-edit="${esc(w.id)}">Edytuj</button><button class="del" type="button" data-del="${esc(w.id)}" data-photo="${esc(w.photo_path || '')}" data-video="${esc(w.video_path || '')}">Usuń post</button></div>` : ''}
+  </article>`;
 }
 
 $('team-feed').addEventListener('click', async e => {
