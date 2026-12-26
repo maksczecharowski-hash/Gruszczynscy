@@ -72,7 +72,7 @@ const emptyState = (title, text, href, label) => `<div class="es"><b>${title}</b
 
 // ---------- ekran startowy (logowanie / rejestracja / profil) ----------
 const gate = $('gate');
-function showGate(html) { gate.innerHTML = `<div class="g-in"><p class="g-brand">Gruszczyńscy</p>${html}</div>`; gate.hidden = false; document.body.classList.add('locked') }
+function showGate(html) { gate.innerHTML = `<div class="g-in"><img class="g-logo" src="logo.svg" alt=""><p class="g-brand">Gruszczyńscy</p>${html}</div>`; gate.hidden = false; document.body.classList.add('locked') }
 function hideGate() { gate.hidden = true; gate.innerHTML = ''; document.body.classList.remove('locked') }
 
 function photoPicker(cur) {

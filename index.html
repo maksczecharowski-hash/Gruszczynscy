@@ -9,6 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Gruszczyńscy">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Gruszczyńscy</title>
@@ -873,10 +874,16 @@ section[id^="v-"]:not([hidden]){animation:vIn .22s cubic-bezier(.2,.8,.2,1)}
 .sh-x .ic,.gm-x .ic{width:20px;height:20px;vertical-align:middle}
 .x .ic,.ed-sx .ic,[data-bwdel] .ic{width:16px;height:16px;vertical-align:middle}
 .ph-i .ic{width:16px;height:16px}
+
+/* Logo */
+#splash .sp-logo{width:96px;height:96px;opacity:0;animation:spLogo .5s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes spLogo{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:none}}
+.g-logo{display:block;width:72px;height:72px;margin:0 0 14px}
+@media(prefers-reduced-motion:reduce){#splash .sp-logo{animation:none;opacity:1}}
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><div class="sp-in"><div class="sp-w"><span style="--i:0">G</span><span style="--i:1">r</span><span style="--i:2">u</span><span style="--i:3">s</span><span style="--i:4">z</span><span style="--i:5">c</span><span style="--i:6">z</span><span style="--i:7">y</span><span style="--i:8">ń</span><span style="--i:9">s</span><span style="--i:10">c</span><span style="--i:11">y</span></div><div class="sp-bar"><i></i></div></div></div>
+<div id="splash" aria-hidden="true"><div class="sp-in"><img class="sp-logo" src="logo.svg" alt="" width="96" height="96"><div class="sp-w"><span style="--i:0">G</span><span style="--i:1">r</span><span style="--i:2">u</span><span style="--i:3">s</span><span style="--i:4">z</span><span style="--i:5">c</span><span style="--i:6">z</span><span style="--i:7">y</span><span style="--i:8">ń</span><span style="--i:9">s</span><span style="--i:10">c</span><span style="--i:11">y</span></div><div class="sp-bar"><i></i></div></div></div>
 <script>
 window.IC=(()=>{const P={"dumbbell": "<path d=\"M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z\"/> <path d=\"m2.5 21.5 1.4-1.4\"/> <path d=\"m20.1 3.9 1.4-1.4\"/> <path d=\"M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z\"/> <path d=\"m9.6 14.4 4.8-4.8\"/>", "utensils": "<path d=\"M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2\"/> <path d=\"M7 2v20\"/> <path d=\"M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2zm0 0v7\"/>", "map-pin": "<path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\"/> <circle cx=\"12\" cy=\"10\" r=\"3\"/>", "trophy": "<path d=\"M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2\"/> <path d=\"M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2\"/> <path d=\"M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3\"/> <path d=\"M4 22h16\"/> <path d=\"M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z\"/> <path d=\"M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3\"/>", "crown": "<path d=\"M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z\"/> <path d=\"M5 21h14\"/>", "medal": "<path d=\"M7.21 15 2.66 7.14a2 2 0 0 1 .13-2.2L4.4 2.8A2 2 0 0 1 6 2h12a2 2 0 0 1 1.6.8l1.6 2.14a2 2 0 0 1 .14 2.2L16.79 15\"/> <path d=\"M11 12 5.12 2.2\"/> <path d=\"m13 12 5.88-9.8\"/> <path d=\"M8 7h8\"/> <circle cx=\"12\" cy=\"17\" r=\"5\"/> <path d=\"M12 18v-2h-.5\"/>", "search": "<path d=\"m21 21-4.34-4.34\"/> <circle cx=\"11\" cy=\"11\" r=\"8\"/>", "bell": "<path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/> <path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/>", "video": "<path d=\"m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5\"/> <rect x=\"2\" y=\"6\" width=\"14\" height=\"12\" rx=\"2\"/>", "camera": "<path d=\"M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z\"/> <circle cx=\"12\" cy=\"13\" r=\"3\"/>", "x": "<path d=\"M18 6 6 18\"/> <path d=\"m6 6 12 12\"/>"};return(n,c='ic')=>`<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[n]||''}</svg>`})();
 {const sp=document.getElementById('splash');let gone=false;const go=()=>{if(gone)return;gone=true;sp.classList.add('out');setTimeout(()=>sp.remove(),650)};setTimeout(go,matchMedia('(prefers-reduced-motion: reduce)').matches?900:2300);sp.addEventListener('click',go)}</script>
