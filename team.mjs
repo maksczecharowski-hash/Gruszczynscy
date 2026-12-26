@@ -106,7 +106,7 @@ function renderLogin() {
     <label class="grow">E-mail<input id="g-e" type="email" required autocomplete="email" autocapitalize="off"></label>
     <label class="grow">Hasło<input id="g-p" type="password" required minlength="6" autocomplete="${su ? 'new-password' : 'current-password'}"></label>
     <div class="btns"><button class="pri" id="g-go">${su ? 'Załóż konto' : 'Zaloguj'}</button></div>
-    ${su ? '' : '<button type="button" class="g-link" id="g-forgot">Nie pamiętasz hasła?</button>'}
+    ${su ? '<p class="g-terms">Zakładając konto, akceptujesz <a href="regulamin.html" target="_blank" rel="noopener">regulamin i politykę prywatności</a>.</p>' : '<button type="button" class="g-link" id="g-forgot">Nie pamiętasz hasła?</button>'}
     <p id="g-msg" class="note" role="status"></p></form>`);
   gate.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { mode = b.dataset.m; renderLogin() });
   if (!su) $('g-forgot').onclick = () => renderReset($('g-e').value.trim());
@@ -285,7 +285,7 @@ function billCard(t) {
   const n = teamIds.size || 1, price = priceFor(n);
   if (!teamActive(t)) return `<div class="bill bill-x" role="alert"><b>Dostęp ekipy „${esc(t.name)}” wygasł</b>
     <p>Ekipa (${n} ${osoby(n)}) kosztuje <b>${price} zł miesięcznie</b> za wszystkich. Twoje posiłki, serie i postępy działają dalej. Zablokowane są tylko posty, plany i zdjęcia ekipy.</p>
-    <p class="bill-pay">${payTxt()}</p>${teams.length > 1 ? '<button type="button" class="bill-sw" data-billsw="1">Przełącz na inną ekipę</button>' : ''}</div>`;
+    <p class="bill-pay">${payTxt()}</p><p class="bill-reg"><a href="regulamin.html" target="_blank" rel="noopener">Regulamin i cennik</a></p>${teams.length > 1 ? '<button type="button" class="bill-sw" data-billsw="1">Przełącz na inną ekipę</button>' : ''}</div>`;
   const d = daysLeft(t);
   if (d > 5) return '';
   return `<div class="bill"><b>Dostęp ekipy kończy się ${d <= 1 ? 'jutro' : `za ${d} dni`} (${dmy(t.paid_until)})</b>

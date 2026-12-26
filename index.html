@@ -901,6 +901,10 @@ section[id^="v-"]:not([hidden]){animation:vIn .22s cubic-bezier(.2,.8,.2,1)}
 .adm-t small{display:block;color:var(--mute);margin-top:2px}
 .adm-b{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .adm-b button{min-height:38px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-weight:600;font-size:14px}
+.g-terms{font-size:13px;color:var(--mute);margin:10px 0 0;line-height:1.45}
+.g-terms a,.bill-reg a,.set-reg a{color:var(--acc2)}
+.bill-reg{font-size:14px}
+.set-reg{margin:4px 2px 14px;font-size:14px}
 </style>
 </head>
 <body>
@@ -1106,6 +1110,7 @@ window.IC=(()=>{const P={"dumbbell": "<path d=\"M17.596 12.768a2 2 0 1 0 2.829-2
   </div>
   <div class="calc" id="cfg-calc" hidden><span id="cfg-calc-t"></span><button id="cfg-fix" type="button">Ustaw kalorie na tę wartość</button></div>
  </section>
+ <p class="set-reg"><a href="regulamin.html" target="_blank" rel="noopener">Regulamin i polityka prywatności</a></p>
  <section class="card set-sec" id="admin-sec" hidden>
   <h3>Panel admina: ekipy i opłaty</h3>
   <div id="admin-body"></div>
