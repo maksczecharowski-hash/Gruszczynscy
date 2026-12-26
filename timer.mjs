@@ -10,6 +10,24 @@ const run = () => { try { return JSON.parse(LS.get('kis-timer') || 'null') } cat
 const durKey = d => 'kis-dur-' + d;
 let tick = null;
 
+// ekran blokady: strona nie pokaże żywego licznika, więc wiesza powiadomienie „Trening trwa”
+// (telefon sam dopisuje przy nim, ile minut temu ruszyło; po wyjściu z aplikacji odświeżamy liczbę minut)
+const canNote = () => 'Notification' in window && 'serviceWorker' in navigator;
+const hhmm = t => new Date(t).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
+async function lockNote(r) {
+  if (!r || !canNote() || Notification.permission !== 'granted') return;
+  try {
+    const reg = await navigator.serviceWorker.ready, m = Math.floor((Date.now() - r.start) / 60000);
+    await reg.showNotification('🏋️ Trening trwa', { body: `Start o ${hhmm(r.start)}${m ? ` · już ${m} min` : ''}\nStuknij, żeby wrócić i zakończyć.`, tag: 'workout-timer', renotify: false, silent: true, timestamp: r.start, icon: 'icon-192.png', badge: 'icon-192.png', data: { url: './#trening' } });
+  } catch {}
+}
+async function clearNote() {
+  if (!canNote()) return;
+  try { const reg = await navigator.serviceWorker.ready; (await reg.getNotifications({ tag: 'workout-timer' })).forEach(n => n.close()) } catch {}
+}
+const noteBtn = () => canNote() && Notification.permission === 'default'
+  ? '<button type="button" class="tm-lock" data-tma="lock">🔔 Pokazuj timer na ekranie blokady</button>' : '';
+
 function lastTraining() {
   const today = K.key(new Date()); let d = '';
   for (const x of K.allSets()) if (x.date < today && x.date > d) d = x.date;
@@ -22,7 +40,7 @@ function draw() {
     if (r) {
       box.innerHTML = `<div class="tm-run"><span class="tm-l">Trening trwa</span><b class="tm-c">${clock(Date.now() - r.start)}</b>
         <span class="tm-s">od ${new Date(r.start).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}</span></div>
-        <div class="btns"><button type="button" data-tma="x">Anuluj</button><button type="button" class="pri" data-tma="end">Zakończ trening</button></div>`;
+        <div class="btns"><button type="button" data-tma="x">Anuluj</button><button type="button" class="pri" data-tma="end">Zakończ trening</button></div>${noteBtn()}`;
     } else {
       const d = K.day(), m = +LS.get(durKey(d)) || 0, last = home ? lastTraining() : '';
       box.innerHTML = `<button type="button" class="tm-go" data-tma="go"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>Rozpocznij trening${last ? `<small class="tm-ls">ostatnio: ${last}</small>` : ''}</button>
@@ -52,15 +70,17 @@ document.addEventListener('click', e => {
   if (act === 'go') {
     LS.set('kis-timer', JSON.stringify({ start: Date.now(), day: K.key(new Date()) }));
     if (K.day() !== K.key(new Date())) K.goto(K.key(new Date()));
-    draw(); loop();
+    draw(); loop(); lockNote(run());
     if (home) location.hash = '#trening';
+  } else if (act === 'lock') {
+    Notification.requestPermission().then(() => { draw(); lockNote(run()) });
   } else if (act === 'x') {
     if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Na pewno anulować?'; return }
-    LS.set('kis-timer', null); draw(); loop();
+    LS.set('kis-timer', null); draw(); loop(); clearNote();
   } else if (act === 'end') {
     const r = run(); if (!r) return;
     const m = Math.min(600, Math.max(1, Math.round((Date.now() - r.start) / 60000)));
-    LS.set('kis-timer', null);
+    LS.set('kis-timer', null); clearNote();
     LS.set(durKey(r.day), String(m));
     if (K.day() !== r.day) K.goto(r.day);
     const f = $('pub-dur'); if (f) f.value = m;
@@ -71,5 +91,5 @@ document.addEventListener('click', e => {
 });
 $('tm-pill').onclick = () => { location.hash = '#trening' };
 addEventListener('kis-render', () => { draw(); fillDuration() });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { draw(); loop() } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { draw(); loop() } else lockNote(run()) });
 draw(); loop(); fillDuration();
