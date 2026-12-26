@@ -216,3 +216,5 @@ alter table public.sets add column if not exists drops jsonb;
 create table if not exists public.notif_log (k text primary key, at timestamptz not null default now());
 alter table public.notif_log enable row level security;
 revoke all on public.notif_log from anon, authenticated;
+
+-- Ekipy (osobne grupy znajomych z kodem zaproszenia): uruchom też plik supabase/teams.sql

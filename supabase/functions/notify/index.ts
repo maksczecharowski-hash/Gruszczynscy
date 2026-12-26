@@ -67,8 +67,15 @@ Deno.serve(async (req: Request) => {
 
     // raz na zdarzenie: wpis do dziennika; konflikt = już wysłane
     const once = async (k: string) => { const r = await db.from('notif_log').insert({ k }); return !r.error };
+    // ekipa: komu wysłać nowy trening / plan (gdy ekipy są włączone, tylko członkom tej ekipy)
+    async function teamOf(teamId: string | null): Promise<string[] | null> {
+      if (!teamId) return null;
+      const { data, error } = await db.from('team_members').select('user_id').eq('team_id', teamId);
+      return error ? null : (data || []).map((x: any) => x.user_id);
+    }
     // wysyłka: do konkretnych osób albo do wszystkich oprócz siebie
     async function send(to: string[] | null, msg: { body: string, url: string, tag: string }, ttl = 6 * 3600) {
+      if (to && !to.filter(x => x !== uid).length) return json({ sent: 0 });
       let q = db.from('push_subs').select('endpoint,p256dh,auth,user_id');
       q = to ? q.in('user_id', to.filter(x => x !== uid)) : q.neq('user_id', uid);
       const { data: subs } = await q;
@@ -102,7 +109,7 @@ Deno.serve(async (req: Request) => {
     }
     if (type === 'plan') {
       const ids = (Array.isArray(body.plan_ids) ? body.plan_ids : []).slice(0, 10);
-      const { data: pl } = await db.from('plans').select('id,user_id,day,start_time,end_time,kind,gym,created_at').in('id', ids).eq('user_id', uid).order('start_time');
+      const { data: pl } = await db.from('plans').select('id,user_id,day,start_time,end_time,kind,gym,created_at,team_id').in('id', ids).eq('user_id', uid).order('start_time');
       const fresh = (pl || []).filter((x: any) => Date.now() - new Date(x.created_at).getTime() < 3600e3);
       if (!fresh.length) return json({ error: 'Brak nowego planu.' }, 403);
       if (!(await once(`plan:${fresh[0].id}`))) return json({ sent: 0, info: 'Już powiadomiono.' });
@@ -111,16 +118,16 @@ Deno.serve(async (req: Request) => {
       const hm = (t: string) => String(t || '').slice(0, 5);
       const slots = fresh.map((x: any) => hm(x.start_time) + (x.end_time ? '–' + hm(x.end_time) : '')).join(', ');
       const gyms = String(fresh[0].gym || '').split('|').map((g: string) => g.trim()).filter(Boolean).join(' lub ');
-      return send(null, { body: `📅 ${first} może iść na trening\n${[day + ' ' + slots, fresh[0].kind, gyms].filter(Boolean).join(' · ')}`, url: './#plan', tag: 'plan-' + fresh[0].id }, 24 * 3600);
+      return send(await teamOf(fresh[0].team_id), { body: `📅 ${first} może iść na trening\n${[day + ' ' + slots, fresh[0].kind, gyms].filter(Boolean).join(' · ')}`, url: './#plan', tag: 'plan-' + fresh[0].id }, 24 * 3600);
     }
 
     // nowy trening (jak dotąd)
-    const { data: w } = await db.from('workouts').select('id,user_id,kind,gym,created_at,notified_at').eq('id', body.workout_id).maybeSingle();
+    const { data: w } = await db.from('workouts').select('id,user_id,kind,gym,created_at,notified_at,team_id').eq('id', body.workout_id).maybeSingle();
     if (!w || w.user_id !== uid) return json({ error: 'To nie Twój trening.' }, 403);
     if (w.notified_at) return json({ sent: 0, info: 'Już powiadomiono.' });
     if (Date.now() - new Date(w.created_at).getTime() > 6 * 3600e3) return json({ sent: 0, info: 'Za stary trening.' });
     await db.from('workouts').update({ notified_at: new Date().toISOString() }).eq('id', w.id);
-    return send(null, { body: `${name} właśnie ${fem ? 'odjebała' : 'odjebał'} kawał dobrej roboty 💪` + (what(w) ? `\n${what(w)}` : ''), url: './#ekipa', tag: 'trening-' + w.id });
+    return send(await teamOf(w.team_id), { body: `${name} właśnie ${fem ? 'odjebała' : 'odjebał'} kawał dobrej roboty 💪` + (what(w) ? `\n${what(w)}` : ''), url: './#ekipa', tag: 'trening-' + w.id });
   } catch (e) {
     return json({ error: String((e as Error).message || e) }, 500);
   }

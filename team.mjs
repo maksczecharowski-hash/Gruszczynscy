@@ -252,6 +252,118 @@ async function saveProfile(fn, ln, blob, body) {
 }
 
 // Po zalogowaniu: sprawdź profil. Bez internetu wpuść, jeśli profil był już kompletny.
+// ---------- ekipy: każda grupa znajomych osobno ----------
+let teams = [], team = null, teamsOn = false, teamIds = new Set();
+const curTeam = () => teams.find(t => t.id === team) || null;
+const tq = q => (teamsOn && team ? q.eq('team_id', team) : q);
+const APP_URL = location.origin + location.pathname;
+{ const h = new URLSearchParams(location.hash.slice(1)), j = h.get('join');
+  if (j) { LS.set('kis-join', j.toUpperCase()); history.replaceState(null, '', location.pathname + location.search) } }
+const teamErr = e => errText(e).replace(/^Coś poszło nie tak: /, '');
+async function loadTeams() {
+  const r = await sb.from('team_members').select('team_id,teams(id,name,code,owner)').eq('user_id', user.id);
+  if (r.error) {
+    if (/team_members|teams|relation|schema cache|does not exist/i.test(r.error.message || '')) { teamsOn = false; teams = []; team = null; renderTeamUI(); return }
+    let c = null; try { c = JSON.parse(LS.get('kis-teams-' + user.id) || 'null') } catch {}
+    if (!c) { teamsOn = false; renderTeamUI(); return }
+    teamsOn = true; teams = c;
+  } else { teamsOn = true; teams = r.data.map(x => x.teams).filter(Boolean); LS.set('kis-teams-' + user.id, JSON.stringify(teams)) }
+  const pend = LS.get('kis-join');
+  if (pend) {
+    LS.set('kis-join', null);
+    const j = await sb.rpc('join_team', { join_code: pend });
+    if (j.error) toastMsg(teamErr(j.error));
+    else if (j.data) { if (!teams.some(t => t.id === j.data.id)) teams.push(j.data); LS.set('kis-team-' + user.id, j.data.id); toastMsg(`Jesteś w ekipie „${j.data.name}” 💪`) }
+  }
+  const saved = LS.get('kis-team-' + user.id);
+  team = teams.some(t => t.id === saved) ? saved : (teams[0] && teams[0].id) || null;
+  await loadTeamMembers();
+  renderTeamUI();
+}
+async function loadTeamMembers() {
+  teamIds = new Set();
+  if (!teamsOn || !team) return;
+  const r = await sb.from('team_members').select('user_id').eq('team_id', team);
+  if (!r.error) teamIds = new Set(r.data.map(x => x.user_id));
+}
+function renderTeamUI() {
+  const t = curTeam(), chip = $('team-chip');
+  chip.hidden = !(teamsOn && t);
+  if (t) {
+    const ini = t.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+    chip.innerHTML = `<span class="tc-ic">${esc(ini)}</span><span><b>${esc(t.name)}</b><small>${teamIds.size} ${osoby(teamIds.size)} · kod ${esc(t.code)}</small></span><span class="tc-x">Zaproś ›</span>`;
+  }
+  $('t-ekipa-l').textContent = t ? (t.name.length > 13 ? t.name.slice(0, 12) + '…' : t.name) : 'Gruszczyńscy';
+}
+function onTeamChange() {
+  loaded = false; feedAt = 0; plans = []; renderTeamUI();
+  if (view === 'ekipa') loadFeed(); else if (view === 'plan') loadPlans(); else if (view === 'dzis') loadTodayTeam(true);
+}
+function setTeam(t) {
+  if (!teams.some(x => x.id === t.id)) teams.push(t);
+  team = t.id; LS.set('kis-team-' + user.id, t.id); LS.set('kis-teams-' + user.id, JSON.stringify(teams));
+}
+function renderTeamGate(msg = '') {
+  showGate(`<div class="g-card"><h1>Twoja ekipa</h1>
+    <p class="note" style="margin:0">Treningi, plan i ranking widzą tylko osoby z Twojej ekipy. Dołącz kodem od znajomych albo załóż nową ekipę.</p>
+    <div class="tg-opt"><b>Mam kod od znajomych</b><form class="ts-f" id="tg-join"><input id="tg-code" maxlength="12" placeholder="np. K7M2QX" autocapitalize="characters" autocomplete="off" required><button class="pri">Dołącz</button></form></div>
+    <div class="tg-opt"><b>Zakładam nową ekipę</b><p class="note">Dostaniesz kod do rozesłania znajomym.</p><form class="ts-f" id="tg-new"><input id="tg-name" maxlength="40" placeholder="Nazwa, np. Siłka Mokotów" required><button class="pri">Stwórz</button></form></div>
+    <p id="g-msg" class="note" role="status">${esc(msg)}</p><button type="button" class="g-link" id="tg-out">Wyloguj</button></div>`);
+  const go = async (fn, created) => {
+    $('g-msg').textContent = 'Chwila…';
+    const r = await fn();
+    if (r.error) { $('g-msg').textContent = teamErr(r.error); return }
+    setTeam(r.data); await loadTeamMembers(); renderTeamUI();
+    await afterAuth();
+    if (created) openTeamSheet(true);
+  };
+  $('tg-join').onsubmit = e => { e.preventDefault(); go(() => sb.rpc('join_team', { join_code: $('tg-code').value })) };
+  $('tg-new').onsubmit = e => { e.preventDefault(); go(() => sb.rpc('create_team', { team_name: $('tg-name').value }), true) };
+  $('tg-out').onclick = () => sb.auth.signOut();
+}
+const inviteText = t => `Wbijaj do mojej ekipy „${t.name}” w Gruszczyńskich 💪\n${APP_URL}#join=${t.code}\nKod ekipy: ${t.code}\n\niPhone: otwórz link w Safari → Udostępnij → „Do ekranu początkowego”. Android: Chrome → ⋮ → „Zainstaluj aplikację”. Potem załóż konto.`;
+function openTeamSheet(justCreated = false) {
+  let el = $('tsheet');
+  if (!el) { el = document.createElement('div'); el.id = 'tsheet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Ekipa'); document.body.appendChild(el) }
+  const t = curTeam(); if (!t) return;
+  const own = t.owner === user.id;
+  el.innerHTML = `<div class="ts-in"><div class="ts-top"><h2>Ekipa</h2><button type="button" class="sh-x" id="ts-x" aria-label="Zamknij">✕</button></div>
+    ${justCreated ? '<p class="note">Ekipa gotowa! Roześlij znajomym zaproszenie albo sam kod.</p>' : ''}
+    <div class="ts-code"><small>Kod zaproszenia do „${esc(t.name)}”</small><b>${esc(t.code)}</b>
+      <div class="ts-row"><button type="button" class="pri" id="ts-share">Wyślij zaproszenie</button><button type="button" id="ts-copy">Kopiuj kod</button></div>
+      ${own ? '<button type="button" class="g-link" id="ts-regen">Wygeneruj nowy kod (stary przestanie działać)</button>' : ''}</div>
+    <h3>Twoje ekipy</h3>${teams.map(x => `<button type="button" class="ts-team${x.id === team ? ' on' : ''}" data-tsw="${esc(x.id)}"><b>${esc(x.name)}</b><small>${x.id === team ? 'teraz' : 'przełącz'}</small></button>`).join('')}
+    <h3>Dołącz do innej ekipy</h3><form class="ts-f" id="ts-join"><input id="ts-code" maxlength="12" placeholder="Kod od znajomych" autocapitalize="characters" autocomplete="off" required><button class="pri">Dołącz</button></form>
+    <h3>Załóż nową ekipę</h3><form class="ts-f" id="ts-new"><input id="ts-name" maxlength="40" placeholder="Nazwa ekipy" required><button class="pri">Stwórz</button></form>
+    <p id="ts-msg" class="note" role="status"></p>
+    <button type="button" class="ts-leave" id="ts-leave">Wyjdź z ekipy „${esc(t.name)}”</button></div>`;
+  el.hidden = false; document.body.classList.add('locked'); el.scrollTop = 0;
+  const msg = $('ts-msg'), close = () => { el.hidden = true; if (sheet.hidden) document.body.classList.remove('locked') };
+  $('ts-x').onclick = close;
+  $('ts-copy').onclick = async () => { try { await navigator.clipboard.writeText(t.code); msg.textContent = 'Skopiowano kod: ' + t.code } catch { msg.textContent = 'Kod: ' + t.code } };
+  $('ts-share').onclick = async () => {
+    const text = inviteText(t);
+    try { if (navigator.share) { await navigator.share({ title: 'Gruszczyńscy', text }); return } } catch (e) { if (e && e.name === 'AbortError') return }
+    try { await navigator.clipboard.writeText(text); msg.textContent = 'Skopiowano zaproszenie. Wklej je znajomym.' } catch { msg.textContent = text }
+  };
+  if (own) $('ts-regen').onclick = async () => { const r = await sb.rpc('regen_team_code', { tid: t.id }); if (r.error) { msg.textContent = teamErr(r.error); return } t.code = r.data; setTeam(t); renderTeamUI(); openTeamSheet() };
+  el.querySelectorAll('[data-tsw]').forEach(b => b.onclick = async () => { if (b.dataset.tsw === team) return; team = b.dataset.tsw; LS.set('kis-team-' + user.id, team); await loadTeamMembers(); onTeamChange(); openTeamSheet() });
+  const act = async (fn, created) => { msg.textContent = 'Chwila…'; const r = await fn(); if (r.error) { msg.textContent = teamErr(r.error); return } setTeam(r.data); await loadTeamMembers(); onTeamChange(); openTeamSheet(created) };
+  $('ts-join').onsubmit = e => { e.preventDefault(); act(() => sb.rpc('join_team', { join_code: $('ts-code').value })) };
+  $('ts-new').onsubmit = e => { e.preventDefault(); act(() => sb.rpc('create_team', { team_name: $('ts-name').value }), true) };
+  $('ts-leave').onclick = async e => {
+    const b = e.currentTarget;
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = `Na pewno wyjść z „${t.name}”? Stuknij jeszcze raz`; return }
+    const r = await sb.from('team_members').delete().eq('team_id', t.id).eq('user_id', user.id);
+    if (r.error) { msg.textContent = teamErr(r.error); return }
+    teams = teams.filter(x => x.id !== t.id); LS.set('kis-teams-' + user.id, JSON.stringify(teams));
+    team = teams[0] ? teams[0].id : null; if (team) LS.set('kis-team-' + user.id, team);
+    close();
+    if (!team) { renderTeamGate('Wyszedłeś z ekipy. Dołącz do innej albo załóż nową.'); return }
+    await loadTeamMembers(); onTeamChange();
+  };
+}
+
 async function afterAuth() {
   let cached = null; try { cached = JSON.parse(LS.get('kis-me') || 'null') } catch {}
   if (cached && cached.id !== user.id) cached = null;
@@ -263,6 +375,8 @@ async function afterAuth() {
   } catch { me = cached }
   if (!complete(me)) { renderProfileForm(true); return }
   profiles.set(me.id, me);
+  await loadTeams();
+  if (teamsOn && !team) { renderTeamGate(); return }
   hideGate(); renderBar(); renderMeBtn(); aiVisible(); checkNewBadges(); syncNow(); renderPushBanner(); setHello();
   if (!LS.get('kis-adv-' + user.id)) { LS.set('kis-adv-' + user.id, '1'); openAdvisor({ first: true }) } if (view === 'dzis') loadTodayTeam(true); renderPub(); planGate(); loaded = false; loadGyms(); loadMyWorkouts();
   sb.from('sets').update({ exercise: 'Allahy' }).eq('user_id', user.id).in('exercise', ['Allahy (spięcia na wyciągu klęcząc)', 'Allachy']).then(() => {}, () => {});
@@ -306,15 +420,15 @@ async function loadFeed() {
   $('team-feed').innerHTML = '<p class="empty">Ładuję treningi ekipy…</p>';
   try {
     const gym = $('team-gym').value;
-    let q = sb.from('workouts').select('*,sets(*)').gte('done_on', feedFrom()).order('created_at', { ascending: false }).limit(60);
+    let q = tq(sb.from('workouts').select('*,sets(*)')).gte('done_on', feedFrom()).order('created_at', { ascending: false }).limit(60);
     if (gym) q = q.eq('gym', gym);
     const [w, p, g, top, rk, act] = await Promise.all([
       q,
       sb.from('profiles').select('*'),
-      sb.from('workouts').select('gym').not('gym', 'is', null).order('created_at', { ascending: false }).limit(300),
-      sb.from('sets').select('exercise,weight,reps,user_id').gt('weight', 0).order('weight', { ascending: false }).limit(1000),
-      sb.from('workouts').select('user_id,done_on,duration_min,sets(*)').gte('done_on', weekStart()).limit(1000),
-      sb.from('workouts').select('user_id,done_on').order('done_on', { ascending: false }).limit(5000)
+      tq(sb.from('workouts').select('gym')).not('gym', 'is', null).order('created_at', { ascending: false }).limit(300),
+      (teamsOn && team ? sb.from('sets').select('exercise,weight,reps,user_id,workouts!inner(team_id)').eq('workouts.team_id', team) : sb.from('sets').select('exercise,weight,reps,user_id')).gt('weight', 0).order('weight', { ascending: false }).limit(1000),
+      tq(sb.from('workouts').select('user_id,done_on,duration_min,sets(*)')).gte('done_on', weekStart()).limit(1000),
+      tq(sb.from('workouts').select('user_id,done_on')).order('done_on', { ascending: false }).limit(5000)
     ]);
     for (const r of [w, p, g, top]) if (r.error) throw r.error;
     profiles = new Map(p.data.map(x => [x.id, x]));
@@ -350,7 +464,7 @@ function renderMembers() {
   const st = new Map();
   for (const w of memAct) { const o = st.get(w.user_id) || { n: 0, last: '' }; o.n++; if (w.done_on > o.last) o.last = w.done_on; st.set(w.user_id, o) }
   const weekAgo = Date.now() - 7 * 864e5;
-  const list = [...profiles.values()].map(p => ({ p, ...(st.get(p.id) || { n: 0, last: '' }) }))
+  const list = [...profiles.values()].filter(p => !teamsOn || teamIds.has(p.id)).map(p => ({ p, ...(st.get(p.id) || { n: 0, last: '' }) }))
     .sort((a, b) => (a.p.id === user.id) - (b.p.id === user.id) || b.last.localeCompare(a.last) || fullName(a.p).localeCompare(fullName(b.p), 'pl'));
   const shown = memAll ? list : list.slice(0, 6);
   const row = o => {
@@ -482,6 +596,7 @@ $('team-feed').addEventListener('click', async e => {
   renderPub(); loadFeed(); loadMyWorkouts();
 });
 $('team-ref').onclick = loadFeed;
+$('team-chip').onclick = () => openTeamSheet();
 $('team-gym').onchange = loadFeed;
 
 // ---------- reakcje (lubię to, serce) i komentarze ----------
@@ -690,6 +805,7 @@ $('pub-f').addEventListener('submit', async e => {
       if (!data) id = null; else { oldPhoto = data.photo_path; oldVideo = data.video_path }
     }
     const row = { done_on: day, gym: known || gym, note, kind, duration_min: dur };
+    if (teamsOn && team && !id) row.team_id = team;
     if (km) row.distance_km = km;
     if (id) {
       const r = await sb.from('workouts').update(row).eq('id', id); if (r.error) throw r.error;
@@ -999,7 +1115,7 @@ async function loadPlans() {
   if (!plans.length) $('pl-list').innerHTML = '<p class="empty">Ładuję kalendarz…</p>';
   try {
     const [pl, pr] = await Promise.all([
-      sb.from('plans').select('id,user_id,day,start_time,end_time,kind,gym,note,plan_joins(user_id)').gte('day', from).lte('day', to).order('day').order('start_time'),
+      tq(sb.from('plans').select('id,user_id,day,start_time,end_time,kind,gym,note,plan_joins(user_id)')).gte('day', from).lte('day', to).order('day').order('start_time'),
       sb.from('profiles').select('*')
     ]);
     if (pl.error) throw pl.error;
@@ -1156,6 +1272,7 @@ $('pl-f').addEventListener('submit', async e => {
   const gymStr = plGyms.join(GSEP);
   if (gymStr.length > 300) { msg.textContent = 'Za dużo siłowni naraz. Zostaw kilka.'; return }
   const base = { day: $('pl-day').value, kind: kind.slice(0, 30), gym: gymStr || null, note: $('pl-note').value.trim() || null };
+  if (teamsOn && team && !plEdit) base.team_id = team;
   const rows = slots.map(([a, b]) => ({ ...base, start_time: a, end_time: b }));
   $('pl-save').disabled = true; msg.textContent = 'Zapisuję…';
   try {
@@ -1522,7 +1639,7 @@ async function loadTodayTeam(force) {
   if (!force && Date.now() - dtAt < 60000) return;
   dtAt = Date.now();
   try {
-    const w = await sb.from('workouts').select('*,sets(*)').gte('done_on', feedFrom()).order('created_at', { ascending: false }).limit(4);
+    const w = await tq(sb.from('workouts').select('*,sets(*)')).gte('done_on', feedFrom()).order('created_at', { ascending: false }).limit(4);
     if (w.error) throw w.error;
     if (!profiles.size || w.data.some(x => !profiles.has(x.user_id))) { const p = await sb.from('profiles').select('*'); if (!p.error) profiles = new Map(p.data.map(x => [x.id, x])) }
     const ids = w.data.map(x => x.id);
@@ -1605,7 +1722,7 @@ async function start() {
     if (!user && !was && ev !== 'INITIAL_SESSION') return; // np. nieudane logowanie: formularz zostaje z komunikatem
     setTimeout(() => {
       if (user) afterAuth();
-      else { mode = 'login'; me = null; myAvatar = ''; myW = null; renderHist(); closeSheet(); renderMeBtn(); aiVisible(); setHello(); $('d-team').innerHTML = ''; syncErr = ''; showSyncState(); LS.set('kis-me', null); renderBar(); renderPub(); $('team-feed').innerHTML = ''; $('team-top').innerHTML = ''; plans = []; $('pl-list').innerHTML = ''; planGate(); renderLogin() }
+      else { teams = []; team = null; teamsOn = false; teamIds = new Set(); renderTeamUI(); mode = 'login'; me = null; myAvatar = ''; myW = null; renderHist(); closeSheet(); renderMeBtn(); aiVisible(); setHello(); $('d-team').innerHTML = ''; syncErr = ''; showSyncState(); LS.set('kis-me', null); renderBar(); renderPub(); $('team-feed').innerHTML = ''; $('team-top').innerHTML = ''; plans = []; $('pl-list').innerHTML = ''; planGate(); renderLogin() }
     }, 0);
   });
 }

@@ -722,6 +722,37 @@ body.locked{overflow:hidden}
 .post-own{display:flex;gap:8px;padding:2px 0 14px}
 .post-own .edit,.post-own .del{margin:0}
 .ph-it .post{border:0;border-radius:0;margin:0}
+/* ===== Ekipy ===== */
+.team-chip{display:flex;align-items:center;gap:10px;width:100%;margin:6px 0 4px;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-align:left;cursor:pointer}
+.team-chip[hidden]{display:none}
+.team-chip .tc-ic{width:40px;height:40px;border-radius:12px;background:var(--acc);color:#fff;display:grid;place-items:center;font:800 18px/1 "Barlow Condensed",sans-serif;flex:none}
+.team-chip b{display:block;font:700 20px/1.1 "Barlow Condensed",sans-serif}
+.team-chip small{display:block;color:var(--mute);font-size:13px}
+.team-chip .tc-x{margin-left:auto;color:var(--acc2);font-weight:700;font-size:14px;white-space:nowrap}
+#tsheet{position:fixed;inset:0;z-index:30;overflow-y:auto;background:var(--bg);padding:calc(12px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
+#tsheet[hidden]{display:none}
+.ts-in{max-width:520px;margin:0 auto}
+.ts-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ts-top h2{margin:0;font:700 28px/1.1 "Barlow Condensed",sans-serif}
+.ts-top .sh-x{float:none;position:static;color:var(--ink)}
+.ts-code{margin:14px 0 8px;padding:16px;border-radius:16px;background:var(--card);border:1px solid var(--line);text-align:center}
+.ts-code small{display:block;color:var(--mute);font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.ts-code b{display:block;font:800 40px/1.1 "Barlow Condensed",sans-serif;letter-spacing:.14em;color:var(--acc);margin:4px 0 10px;user-select:all}
+.ts-row{display:flex;gap:8px;flex-wrap:wrap}
+.ts-row button,.ts-f button{flex:1;min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-weight:700;font-size:15px}
+.ts-row .pri,.ts-f .pri{background:var(--acc);border-color:var(--acc);color:#fff}
+#tsheet h3{margin-top:22px}
+.ts-team{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:8px 12px;margin-bottom:6px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);text-align:left}
+.ts-team.on{border-color:var(--acc)}
+.ts-team b{flex:1;font-weight:700}
+.ts-team small{color:var(--mute);font-size:13px}
+.ts-f{display:flex;gap:8px;margin-top:8px}
+.ts-f input{flex:2}
+.ts-leave{display:block;width:100%;margin-top:26px;min-height:44px;border:0;background:none;color:var(--acc2);font-weight:600}
+.tg-opt{margin-top:14px;padding:14px;border-radius:14px;background:var(--bg);border:1px solid var(--line)}
+.tg-opt b{display:block;font:700 20px/1.1 "Barlow Condensed",sans-serif;margin-bottom:4px}
+.tg-opt .note{margin:0 0 8px}
+.tg-opt .ts-f{margin-top:0}
 /* ===== Grafit Pro: trening ===== */
 .grp.wkx{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px 10px;margin-top:14px}
 .wk-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:6px}
@@ -864,6 +895,7 @@ body.locked{overflow:hidden}
  <section id="v-ekipa" hidden>
   <div id="push-ban" class="card push-ban" hidden><p><b>Chcesz wiedzieć, kiedy ktoś z ekipy trenuje?</b><br>Włącz powiadomienia, a telefon da znać o każdym nowym treningu.</p><div class="btns"><button type="button" id="push-x">Nie teraz</button><button type="button" class="pri" id="push-on">Włącz powiadomienia</button></div><p id="push-msg" class="note"></p></div>
   <div id="team-auth"></div>
+  <button type="button" id="team-chip" class="team-chip" hidden></button>
   <div class="team-bar"><select id="team-gym" aria-label="Filtruj po siłowni"><option value="">Wszystkie siłownie</option></select><button id="team-ref" type="button">Odśwież</button></div>
   <div id="members"></div>
   <div id="rank"></div>
@@ -894,7 +926,7 @@ body.locked{overflow:hidden}
 
  <p id="status" class="note" style="margin-top:14px"></p>
 </main>
-<nav class="bnav" aria-label="Główne zakładki"><a href="#dzis" id="t-dzis"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9H3z"/></svg>Dziś</a><a href="#posilki" id="t-posilki"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11h18M6 11V8a6 6 0 0 1 12 0v3M5 11l1 9h12l1-9"/></svg>Posiłki</a><a href="#trening" id="t-trening"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg>Trening</a><a href="#ekipa" id="t-ekipa"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M14 15c3 0 7 1 7 5"/></svg>Gruszczyńscy</a><a href="#plan" id="t-plan"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Plan</a></nav>
+<nav class="bnav" aria-label="Główne zakładki"><a href="#dzis" id="t-dzis"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9H3z"/></svg>Dziś</a><a href="#posilki" id="t-posilki"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11h18M6 11V8a6 6 0 0 1 12 0v3M5 11l1 9h12l1-9"/></svg>Posiłki</a><a href="#trening" id="t-trening"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg>Trening</a><a href="#ekipa" id="t-ekipa"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M14 15c3 0 7 1 7 5"/></svg><span id="t-ekipa-l">Gruszczyńscy</span></a><a href="#plan" id="t-plan"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Plan</a></nav>
 <div id="gate" hidden role="dialog" aria-modal="true" aria-label="Logowanie"></div>
 <div id="scan" hidden role="dialog" aria-modal="true" aria-label="Skaner kodów"><div class="scan-in">
  <div class="vid"><video id="scan-v" playsinline muted autoplay></video><i></i></div>
