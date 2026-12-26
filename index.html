@@ -880,6 +880,27 @@ section[id^="v-"]:not([hidden]){animation:vIn .22s cubic-bezier(.2,.8,.2,1)}
 @keyframes spLogo{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:none}}
 .g-logo{display:block;width:72px;height:72px;margin:0 0 14px}
 @media(prefers-reduced-motion:reduce){#splash .sp-logo{animation:none;opacity:1}}
+
+/* Opłaty ekip */
+.bill{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:12px 0;background:var(--card)}
+.bill b{display:block;margin-bottom:4px}
+.bill p{margin:4px 0 0;color:var(--mute);line-height:1.45}
+.bill p b{display:inline;color:var(--ink)}
+.bill-x{border-color:rgb(255 90 54/.45);background:rgb(255 90 54/.07)}
+.bill-pay{color:var(--ink)!important;font-weight:600}
+.bill-sw{margin-top:10px;min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 14px;font-weight:600}
+.ts-bill{margin:10px 0 0;color:var(--mute);font-size:14px;text-align:center}
+.ts-bill.off{color:var(--acc2);font-weight:600}
+.adm-pay{display:block;font-size:14px;color:var(--mute)}
+.adm-pay textarea{width:100%;margin-top:6px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px;font:inherit}
+#adm-pay-go{margin-top:8px;min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 14px;font-weight:600}
+.adm-t{border-top:1px solid var(--line);padding:12px 0}
+.adm-h{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.adm-st{font-size:13px;color:var(--mute);white-space:nowrap}
+.adm-t.off .adm-st{color:var(--acc2);font-weight:600}
+.adm-t small{display:block;color:var(--mute);margin-top:2px}
+.adm-b{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.adm-b button{min-height:38px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-weight:600;font-size:14px}
 </style>
 </head>
 <body>
@@ -1030,6 +1051,7 @@ window.IC=(()=>{const P={"dumbbell": "<path d=\"M17.596 12.768a2 2 0 1 0 2.829-2
   <div id="push-ban" class="card push-ban" hidden><p><b>Chcesz wiedzieć, kiedy ktoś z ekipy trenuje?</b><br>Włącz powiadomienia, a telefon da znać o każdym nowym treningu.</p><div class="btns"><button type="button" id="push-x">Nie teraz</button><button type="button" class="pri" id="push-on">Włącz powiadomienia</button></div><p id="push-msg" class="note"></p></div>
   <div id="team-auth"></div>
   <button type="button" id="team-chip" class="team-chip" hidden></button>
+  <div id="team-bill"></div>
   <div class="team-bar"><select id="team-gym" aria-label="Filtruj po siłowni"><option value="">Wszystkie siłownie</option></select><button id="team-ref" type="button">Odśwież</button></div>
   <div id="members"></div>
   <div id="rank"></div>
@@ -1038,6 +1060,7 @@ window.IC=(()=>{const P={"dumbbell": "<path d=\"M17.596 12.768a2 2 0 1 0 2.829-2
   <div id="team-feed"></div>
  </section>
  <section id="v-plan" hidden>
+  <div id="pl-bill"></div>
   <p id="pl-off" class="note"></p>
   <div id="pl-ui">
    <div class="pl-nav"><button id="pl-prev" type="button" aria-label="Poprzedni tydzień">‹</button><b id="pl-range"></b><button id="pl-next" type="button" aria-label="Następny tydzień">›</button></div>
@@ -1082,6 +1105,10 @@ window.IC=(()=>{const P={"dumbbell": "<path d=\"M17.596 12.768a2 2 0 1 0 2.829-2
    <label>Tłuszcz g<input id="cfg-fat" type="number" inputmode="numeric" min="0" max="1000" step="1"></label>
   </div>
   <div class="calc" id="cfg-calc" hidden><span id="cfg-calc-t"></span><button id="cfg-fix" type="button">Ustaw kalorie na tę wartość</button></div>
+ </section>
+ <section class="card set-sec" id="admin-sec" hidden>
+  <h3>Panel admina: ekipy i opłaty</h3>
+  <div id="admin-body"></div>
  </section>
  <section class="card set-sec" id="backup">
   <h3>Kopia zapasowa</h3>

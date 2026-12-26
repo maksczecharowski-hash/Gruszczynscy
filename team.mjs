@@ -265,13 +265,86 @@ const mealMap = () => { try { return JSON.parse(LS.get('kis-pubm') || '{}') } ca
 // ---------- ekipy: każda grupa znajomych osobno ----------
 let teams = [], team = null, teamsOn = false, teamIds = new Set();
 const curTeam = () => teams.find(t => t.id === team) || null;
+
+// ---------- opłaty ekip ----------
+let billOn = false, payInfo = '', adminOn = false;
+const PRICES = [[5, 29], [10, 49], [Infinity, 79]];
+const priceFor = n => PRICES.find(([m]) => n <= m)[1];
+const teamActive = t => !billOn || !t || t.free_forever || !t.paid_until || Date.parse(t.paid_until) > Date.now();
+const daysLeft = t => Math.ceil((Date.parse(t.paid_until) - Date.now()) / 864e5);
+const dmy = iso => { const d = new Date(iso); return `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}` };
+const payTxt = () => payInfo ? esc(payInfo) : 'Napisz do twórcy aplikacji, żeby przedłużyć dostęp.';
+function billStatus(t, n) {
+  if (!billOn || !t) return '';
+  if (t.free_forever) return 'Dostęp za darmo';
+  if (!teamActive(t)) return 'Dostęp wygasł';
+  return `Dostęp do ${dmy(t.paid_until)} · ${priceFor(n)} zł/mies.`;
+}
+function billCard(t) {
+  if (!billOn || !t || t.free_forever) return '';
+  const n = teamIds.size || 1, price = priceFor(n);
+  if (!teamActive(t)) return `<div class="bill bill-x" role="alert"><b>Dostęp ekipy „${esc(t.name)}” wygasł</b>
+    <p>Ekipa (${n} ${osoby(n)}) kosztuje <b>${price} zł miesięcznie</b> za wszystkich. Twoje posiłki, serie i postępy działają dalej. Zablokowane są tylko posty, plany i zdjęcia ekipy.</p>
+    <p class="bill-pay">${payTxt()}</p>${teams.length > 1 ? '<button type="button" class="bill-sw" data-billsw="1">Przełącz na inną ekipę</button>' : ''}</div>`;
+  const d = daysLeft(t);
+  if (d > 5) return '';
+  return `<div class="bill"><b>Dostęp ekipy kończy się ${d <= 1 ? 'jutro' : `za ${d} dni`} (${dmy(t.paid_until)})</b>
+    <p>Potem ${price} zł miesięcznie za całą ekipę (${n} ${osoby(n)}). ${payTxt()}</p></div>`;
+}
+function renderBill() {
+  const t = curTeam(), h = teamsOn ? billCard(t) : '';
+  for (const id of ['team-bill', 'pl-bill']) { const el = $(id); if (el) el.innerHTML = h }
+}
+const billBlocked = () => teamsOn && team && !teamActive(curTeam());
+document.addEventListener('click', e => { if (e.target.closest('[data-billsw]')) openTeamSheet() });
+async function loadBillExtras() {
+  if (!billOn) return;
+  const [s, a] = await Promise.all([sb.from('app_settings').select('v').eq('k', 'pay_info').maybeSingle(), sb.rpc('is_admin')]);
+  if (!s.error && s.data) payInfo = s.data.v || '';
+  adminOn = !a.error && a.data === true;
+  renderBill();
+}
+async function renderAdmin() {
+  const sec = $('admin-sec'); if (!sec) return;
+  sec.hidden = !adminOn; if (!adminOn) return;
+  const body = $('admin-body'); body.innerHTML = '<p class="note">Ładuję ekipy…</p>';
+  const r = await sb.rpc('admin_teams');
+  if (r.error) { body.innerHTML = `<p class="note">${esc(teamErr(r.error))}</p>`; return }
+  const row = t => {
+    const act = t.free_forever || Date.parse(t.paid_until) > Date.now();
+    const st = t.free_forever ? 'za darmo' : act ? `do ${dmy(t.paid_until)}` : `wygasło ${dmy(t.paid_until)}`;
+    return `<div class="adm-t${act ? '' : ' off'}"><div class="adm-h"><b>${esc(t.name)}</b><span class="adm-st">${st}</span></div>
+      <small>${t.members} ${osoby(t.members)} · ${priceFor(t.members)} zł/mies.${t.owner_name ? ' · założył(a) ' + esc(t.owner_name) : ''}</small>
+      <div class="adm-b"><button type="button" data-adx="${esc(t.id)}" data-d="30">+1 miesiąc</button><button type="button" data-adx="${esc(t.id)}" data-d="14">+14 dni</button>
+      <button type="button" data-adf="${esc(t.id)}" data-on="${t.free_forever ? 0 : 1}">${t.free_forever ? 'Wyłącz darmowy' : 'Za darmo'}</button></div></div>`;
+  };
+  body.innerHTML = `<label class="adm-pay">Jak płacić (widzą to ekipy, np. BLIK na numer…)<textarea id="adm-pay" maxlength="500" rows="2">${esc(payInfo)}</textarea></label>
+    <button type="button" id="adm-pay-go">Zapisz informację o płatności</button><p id="adm-msg" class="note" role="status"></p>
+    <p class="note">Ceny: do 5 osób 29 zł, do 10 osób 49 zł, więcej 79 zł miesięcznie.</p>${r.data.map(row).join('') || '<p class="note">Brak ekip.</p>'}`;
+  $('adm-pay-go').onclick = async () => {
+    const v = $('adm-pay').value.trim(), q = await sb.rpc('admin_set_pay_info', { info: v });
+    $('adm-msg').textContent = q.error ? teamErr(q.error) : 'Zapisane.'; if (!q.error) { payInfo = v; renderBill() }
+  };
+  body.querySelectorAll('[data-adx]').forEach(b => b.onclick = async () => {
+    b.disabled = true; const q = await sb.rpc('admin_extend', { tid: b.dataset.adx, days: +b.dataset.d });
+    if (q.error) { $('adm-msg').textContent = teamErr(q.error); b.disabled = false; return }
+    toastMsg('Przedłużono do ' + dmy(q.data)); await loadTeams(); renderAdmin();
+  });
+  body.querySelectorAll('[data-adf]').forEach(b => b.onclick = async () => {
+    const q = await sb.rpc('admin_set_free', { tid: b.dataset.adf, on_off: b.dataset.on === '1' });
+    if (q.error) { $('adm-msg').textContent = teamErr(q.error); return } await loadTeams(); renderAdmin();
+  });
+}
+$('set-btn').addEventListener('click', () => { if (adminOn) renderAdmin() });
 const tq = q => (teamsOn && team ? q.eq('team_id', team) : q);
 const APP_URL = location.origin + location.pathname;
 { const h = new URLSearchParams(location.hash.slice(1)), j = h.get('join');
   if (j) { LS.set('kis-join', j.toUpperCase()); history.replaceState(null, '', location.pathname + location.search) } }
 const teamErr = e => errText(e).replace(/^Coś poszło nie tak: /, '');
 async function loadTeams() {
-  const r = await sb.from('team_members').select('team_id,teams(id,name,code,owner)').eq('user_id', user.id);
+  let r = await sb.from('team_members').select('team_id,teams(id,name,code,owner,paid_until,free_forever)').eq('user_id', user.id);
+  billOn = !r.error;
+  if (r.error && /paid_until|free_forever/i.test(r.error.message || '')) r = await sb.from('team_members').select('team_id,teams(id,name,code,owner)').eq('user_id', user.id);
   if (r.error) {
     if (/team_members|teams|relation|schema cache|does not exist/i.test(r.error.message || '')) { teamsOn = false; teams = []; team = null; renderTeamUI(); return }
     let c = null; try { c = JSON.parse(LS.get('kis-teams-' + user.id) || 'null') } catch {}
@@ -289,6 +362,7 @@ async function loadTeams() {
   team = teams.some(t => t.id === saved) ? saved : (teams[0] && teams[0].id) || null;
   await loadTeamMembers();
   renderTeamUI();
+  loadBillExtras();
 }
 async function loadTeamMembers() {
   teamIds = new Set();
@@ -303,6 +377,7 @@ function renderTeamUI() {
     const ini = t.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
     chip.innerHTML = `<span class="tc-ic">${esc(ini)}</span><span><b>${esc(t.name)}</b><small>${teamIds.size} ${osoby(teamIds.size)} · kod ${esc(t.code)}</small></span><span class="tc-x">Zaproś ›</span>`;
   }
+  renderBill();
   $('t-ekipa-l').textContent = t ? (t.name.length > 13 ? t.name.slice(0, 12) + '…' : t.name) : 'Gruszczyńscy';
 }
 function onTeamChange() {
@@ -342,6 +417,7 @@ function openTeamSheet(justCreated = false) {
     <div class="ts-code"><small>Kod zaproszenia do „${esc(t.name)}”</small><b>${esc(t.code)}</b>
       <div class="ts-row"><button type="button" class="pri" id="ts-share">Wyślij zaproszenie</button><button type="button" id="ts-copy">Kopiuj kod</button></div>
       ${own ? '<button type="button" class="g-link" id="ts-regen">Wygeneruj nowy kod (stary przestanie działać)</button>' : ''}</div>
+    ${billOn ? `<p class="ts-bill${teamActive(t) ? '' : ' off'}">${billStatus(t, teamIds.size)}</p>` : ''}
     <h3>Twoje ekipy</h3>${teams.map(x => `<button type="button" class="ts-team${x.id === team ? ' on' : ''}" data-tsw="${esc(x.id)}"><b>${esc(x.name)}</b><small>${x.id === team ? 'teraz' : 'przełącz'}</small></button>`).join('')}
     <h3>Dołącz do innej ekipy</h3><form class="ts-f" id="ts-join"><input id="ts-code" maxlength="12" placeholder="Kod od znajomych" autocapitalize="characters" autocomplete="off" required><button class="pri">Dołącz</button></form>
     <h3>Załóż nową ekipę</h3><form class="ts-f" id="ts-new"><input id="ts-name" maxlength="40" placeholder="Nazwa ekipy" required><button class="pri">Stwórz</button></form>
@@ -429,6 +505,7 @@ const setVol = x => (+x.weight || 0) * (+x.reps || 0) + dropsOf(x).reduce((a, d)
 let feedAt = 0;
 async function loadFeed() {
   if (!user || !me) { $('team-feed').innerHTML = ''; $('team-top').innerHTML = ''; $('rank').innerHTML = ''; $('members').innerHTML = ''; return }
+  if (billBlocked()) { renderBill(); $('team-feed').innerHTML = ''; $('team-top').innerHTML = ''; $('rank').innerHTML = ''; return }
   $('team-feed').innerHTML = '<p class="empty">Ładuję treningi ekipy…</p>';
   try {
     const gym = $('team-gym').value;
@@ -655,6 +732,7 @@ $('mpub-photo').addEventListener('change', async e => {
 $('mpub-go').addEventListener('click', async () => {
   const msg = $('mpub-msg'), go = $('mpub-go'), ms = K.dayMeals();
   if (!ms.length) return;
+  if (billBlocked()) { msg.textContent = 'Dostęp ekipy wygasł, więc nie można publikować. Szczegóły w zakładce ekipy.'; return }
   if (!mealsOn) { msg.textContent = 'Posty z jedzeniem zadziałają po wklejeniu krótkiego SQL w Supabase (instrukcja w czacie).'; return }
   go.disabled = true; msg.textContent = 'Publikuję…';
   try {
@@ -869,6 +947,7 @@ $('pub-f').addEventListener('submit', async e => {
   e.preventDefault();
   const day = K.day(), msg = $('pub-msg'), go = $('pub-go');
   if (!user) return;
+  if (billBlocked()) { msg.textContent = 'Dostęp ekipy wygasł, więc nie można publikować. Szczegóły w zakładce ekipy.'; return }
   const off = new Set([...$('pub-exs').querySelectorAll('input:not(:checked)')].map(i => i.value));
   const sets = K.sets().filter(x => $('pub-exs').hidden || !off.has(norm(x.ex)));
   if (K.sets().length && !sets.length) { msg.textContent = 'Zaznacz przynajmniej jedno ćwiczenie do posta.'; return }
@@ -1211,6 +1290,7 @@ async function loadPlans() {
   const from = K.key(wkStart), to = K.key(addDays(wkStart, 6));
   if (selDay < from || selDay > to) { const t = K.key(new Date()); selDay = t >= from && t <= to ? t : from }
   renderWeek();
+  if (billBlocked()) { renderBill(); $('pl-list').innerHTML = ''; return }
   if (!plans.length) $('pl-list').innerHTML = '<p class="empty">Ładuję kalendarz…</p>';
   try {
     const [pl, pr] = await Promise.all([
@@ -1372,6 +1452,7 @@ $('pl-f').addEventListener('submit', async e => {
   const gymStr = plGyms.join(GSEP);
   if (gymStr.length > 300) { msg.textContent = 'Za dużo siłowni naraz. Zostaw kilka.'; return }
   const base = { day: $('pl-day').value, kind: kind.slice(0, 30), gym: gymStr || null, note: $('pl-note').value.trim() || null };
+  if (billBlocked()) { msg.textContent = 'Dostęp ekipy wygasł, więc nie można dodawać planów.'; return }
   if (teamsOn && team && !plEdit) base.team_id = team;
   const rows = slots.map(([a, b]) => ({ ...base, start_time: a, end_time: b }));
   $('pl-save').disabled = true; msg.textContent = 'Zapisuję…';
