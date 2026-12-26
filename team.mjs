@@ -64,6 +64,7 @@ const initials = p => (((p && p.first_name) || '?')[0] + ((p && p.last_name) || 
 const avUrls = new Map(); // wszystkie podpisane adresy zdjęć (do miniatur przy polubieniach)
 const AV_COL = ['#3b6fb6', '#2f7d6d', '#8a4fb0', '#b5466b', '#a8622a', '#4f6b2f', '#5b5fc7', '#2c7a9e'];
 const avCol = p => { const k = String((p && (p.id || p.name || p.first_name)) || '?'); let h = 0; for (const c of k) h = (h * 31 + c.charCodeAt(0)) >>> 0; return AV_COL[h % AV_COL.length] };
+const IC = (n, c) => globalThis.IC(n, c);
 const avatar = (p, url, cls = '') => url
   ? `<img class="ava ${cls}" src="${esc(url)}" alt="">`
   : `<span class="ava ${cls}" style="--av:${avCol(p)}">${esc(initials(p))}</span>`;
@@ -336,7 +337,7 @@ function openTeamSheet(justCreated = false) {
   if (!el) { el = document.createElement('div'); el.id = 'tsheet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Ekipa'); document.body.appendChild(el) }
   const t = curTeam(); if (!t) return;
   const own = t.owner === user.id;
-  el.innerHTML = `<div class="ts-in"><div class="ts-top"><h2>Ekipa</h2><button type="button" class="sh-x" id="ts-x" aria-label="Zamknij">✕</button></div>
+  el.innerHTML = `<div class="ts-in"><div class="ts-top"><h2>Ekipa</h2><button type="button" class="sh-x" id="ts-x" aria-label="Zamknij">${IC('x')}</button></div>
     ${justCreated ? '<p class="note">Ekipa gotowa! Roześlij znajomym zaproszenie albo sam kod.</p>' : ''}
     <div class="ts-code"><small>Kod zaproszenia do „${esc(t.name)}”</small><b>${esc(t.code)}</b>
       <div class="ts-row"><button type="button" class="pri" id="ts-share">Wyślij zaproszenie</button><button type="button" id="ts-copy">Kopiuj kod</button></div>
@@ -509,7 +510,7 @@ function renderRank() {
   const list = [...by.values()].filter(o => val(o) > 0).sort((a, b) => val(b) - val(a) || b.days.size - a.days.size || b.min - a.min);
   const left = 7 - ((new Date().getDay() + 6) % 7) - 1;
   const top = list.length ? val(list[0]) : 0;
-  const medal = ['👑', '🥈', '🥉'];
+  const medal = [IC('crown'), IC('medal'), IC('medal')];
   const fmtV = o => rankBy === 'v'
     ? `${o.vol >= 10000 ? f1(o.vol / 1000) + ' t' : Math.round(o.vol).toLocaleString('pl-PL') + ' kg'}<small>${o.n} ${plural(o.n, 'trening', 'treningi', 'treningów')}</small>`
     : `${o.n}<small>${plural(o.n, 'trening', 'treningi', 'treningów')}${o.min ? ' · ' + o.min + ' min' : ''}</small>`;
@@ -575,7 +576,7 @@ function mealPostHTML(w, urls) {
   const img = w.photo_path && urls.get(w.photo_path);
   const groups = MEAL_T.map(t => [t, ms.filter(m => (MEAL_T.includes(m.type) ? m.type : 'Przekąska') === t)]).filter(([, l]) => l.length);
   return `<article class="post meal">
-    <div class="post-top"><button type="button" class="post-h" data-prof="${esc(w.user_id)}">${avatar(p, urls.get(p.avatar_path))}<div><b>${esc(name)}</b><small>${esc(when)} · 🍽️ jedzenie</small></div></button></div>
+    <div class="post-top"><button type="button" class="post-h" data-prof="${esc(w.user_id)}">${avatar(p, urls.get(p.avatar_path))}<div><b>${esc(name)}</b><small>${esc(when)} · ${IC('utensils')} jedzenie</small></div></button></div>
     <p class="post-t">Jedzenie · ${fmt(kcal)} kcal</p>
     ${w.note ? `<p class="post-n">${esc(w.note)}</p>` : ''}
     <div class="poststats vol" style="--n:3"><div><small>Kalorie</small><b>${fmt(kcal)}</b></div><div><small>Białko</small><b>${prot} g</b></div><div><small>Posiłki</small><b>${ms.length}</b></div></div>
@@ -605,10 +606,10 @@ function postHTML(w, urls) {
   const chip = s => {
     const wt = +s.weight || 0, pr = wt > 0 && prMap.get(prKey(w.user_id, s.exercise)) <= wt;
     const dr = dropsOf(s).map(d => `<i>↓${f1(+d[0])}×${+d[1]}</i>`).join('');
-    return `<span class="sc${pr ? ' pr' : ''}${dr ? ' dr' : ''}">${pr ? '🏆 ' : ''}${wt ? f1(wt) : 'BW'}×${+s.reps}${dr}</span>`;
+    return `<span class="sc${pr ? ' pr' : ''}${dr ? ' dr' : ''}">${pr ? IC('trophy') : ''}${wt ? f1(wt) : 'BW'}×${+s.reps}${dr}</span>`;
   };
   return `<article class="post">
-    <div class="post-top"><button type="button" class="post-h" data-prof="${esc(w.user_id)}">${avatar(p, urls.get(p.avatar_path))}<div><b>${esc(name)}</b><small>${esc(when)}${w.gym ? ` · 📍 ${esc(w.gym)}` : ''}</small></div></button></div>
+    <div class="post-top"><button type="button" class="post-h" data-prof="${esc(w.user_id)}">${avatar(p, urls.get(p.avatar_path))}<div><b>${esc(name)}</b><small>${esc(when)}${w.gym ? ` · ${IC('map-pin')} ${esc(w.gym)}` : ''}</small></div></button></div>
     ${title ? `<p class="post-t">${esc(title)}</p>` : ''}
     ${w.note ? `<p class="post-n">${esc(w.note)}</p>` : ''}
     ${st.length ? `<div class="poststats vol" style="--n:${st.length}">${st.map(([a, b]) => `<div><small>${a}</small><b>${esc(b)}</b></div>`).join('')}</div>` : ''}
@@ -942,7 +943,7 @@ document.addEventListener('visibilitychange', () => {
 const ED = { w: null, photo: null, video: null, dropPhoto: false, dropVideo: false };
 const ed = document.createElement('div'); ed.id = 'ed'; ed.hidden = true; ed.setAttribute('role', 'dialog'); ed.setAttribute('aria-modal', 'true'); ed.setAttribute('aria-labelledby', 'ed-h');
 ed.innerHTML = `<form class="ed-in" id="ed-f" autocomplete="off">
-  <div class="ed-top"><h2 id="ed-h">Edytuj trening</h2><button type="button" class="sh-x" id="ed-x" aria-label="Zamknij">✕</button></div>
+  <div class="ed-top"><h2 id="ed-h">Edytuj trening</h2><button type="button" class="sh-x" id="ed-x" aria-label="Zamknij">${IC('x')}</button></div>
   <p class="note" id="ed-when"></p>
   <h3>Zdjęcie i filmik</h3>
   <div class="ed-media">
@@ -970,7 +971,7 @@ listPicker($('ed-kind'), { items: kindItems, newWord: 'własnego rodzaju' });
 gymPicker($('ed-gym'));
 const edKm = () => { $('ed-km-l').hidden = !DIST.includes(clean($('ed-kind').value)) };
 $('ed-kind').addEventListener('input', edKm);
-const setRow = s => `<div class="ed-s"${dropsOf(s).length ? ` data-drops="${esc(JSON.stringify(dropsOf(s)))}" title="dropset: ${esc(dropsOf(s).map(d => d[0] + '×' + d[1]).join(' → '))}"` : ''}><input class="ed-ex" maxlength="60" value="${esc(s.exercise || '')}" placeholder="Ćwiczenie" aria-label="Ćwiczenie"><input class="ed-w" type="text" inputmode="decimal" autocomplete="off" min="0" step="any" value="${s.weight != null ? +s.weight : ''}" placeholder="kg" aria-label="Ciężar kg"><input class="ed-r" type="number" inputmode="numeric" min="1" value="${s.reps != null ? +s.reps : ''}" placeholder="powt." aria-label="Powtórzenia"><button type="button" class="ed-sx" aria-label="Usuń serię">✕</button></div>`;
+const setRow = s => `<div class="ed-s"${dropsOf(s).length ? ` data-drops="${esc(JSON.stringify(dropsOf(s)))}" title="dropset: ${esc(dropsOf(s).map(d => d[0] + '×' + d[1]).join(' → '))}"` : ''}><input class="ed-ex" maxlength="60" value="${esc(s.exercise || '')}" placeholder="Ćwiczenie" aria-label="Ćwiczenie"><input class="ed-w" type="text" inputmode="decimal" autocomplete="off" min="0" step="any" value="${s.weight != null ? +s.weight : ''}" placeholder="kg" aria-label="Ciężar kg"><input class="ed-r" type="number" inputmode="numeric" min="1" value="${s.reps != null ? +s.reps : ''}" placeholder="powt." aria-label="Powtórzenia"><button type="button" class="ed-sx" aria-label="Usuń serię">${IC('x')}</button></div>`;
 function edMedia() {
   const img = $('ed-img'), vid = $('ed-vid');
   const hasP = !!ED.photo || (!ED.dropPhoto && !!ED.w.photo_path), hasV = !!ED.video || (!ED.dropVideo && !!ED.w.video_path);
@@ -1137,7 +1138,7 @@ function planItem(p, ov) {
     <div class="pc-time"><b>${hm(p.start_time)}</b><small>do ${mHM(e)}</small>${live ? '<em>teraz</em>' : ''}</div>
     <div class="pc-body">
       <button type="button" class="pc-who" data-prof="${esc(p.user_id)}">${avatar(o, plUrls.get(o.avatar_path), 'sm')}<b>${esc(mine ? 'Ty' : fullName(o))}</b></button>
-      <div class="pc-tags"><span>${esc(p.kind)}</span>${p.gym ? `<span>📍 ${esc(gymsTxt(p.gym))}</span>` : ''}</div>
+      <div class="pc-tags"><span>${esc(p.kind)}</span>${p.gym ? `<span>${IC('map-pin')} ${esc(gymsTxt(p.gym))}</span>` : ''}</div>
       ${p.note ? `<p class="pc-note">${esc(p.note)}</p>` : ''}
       ${my.length ? `<p class="pc-ovt">Razem z Tobą: ${my.map(x => mHM(x.s) + '–' + mHM(x.e) + (x.gym ? ' · ' + (x.cg.length === 1 ? x.cg[0] : 'wspólna siłownia') : '')).map(esc).join(', ')}</p>` : ''}
       ${joins.length ? `<p class="pc-join">${joins.map(id => { const q = who(id); return avatar(q, plUrls.get(q.avatar_path), 'xs') }).join('')}<span>Idzie: ${joins.map(id => esc(id === user.id ? 'Ty' : who(id).first_name || '?')).join(', ')}</span></p>` : ''}
@@ -1229,7 +1230,7 @@ async function loadPlans() {
 setInterval(() => { if (view === 'plan' && plans.length && plans.some(p => !alive(p))) { plans = plans.filter(alive); renderPlans() } }, 60000);
 // formularz: kilka przedziałów naraz
 function slotRow(a, b) {
-  return `<div class="slot"><input type="time" class="s-from" step="900" required value="${a}" aria-label="Od"><span>–</span><input type="time" class="s-to" step="900" required value="${b}" aria-label="Do"><button type="button" class="x s-rm" aria-label="Usuń przedział">×</button></div>`;
+  return `<div class="slot"><input type="time" class="s-from" step="900" required value="${a}" aria-label="Od"><span>–</span><input type="time" class="s-to" step="900" required value="${b}" aria-label="Do"><button type="button" class="x s-rm" aria-label="Usuń przedział">${IC('x')}</button></div>`;
 }
 function syncSlots() { const n = $('pl-slots').children.length; $('pl-slots').querySelectorAll('.s-rm').forEach(b => b.hidden = n < 2); $('pl-addslot').hidden = !!plEdit }
 $('pl-addslot').onclick = () => {
@@ -1279,7 +1280,7 @@ function ppDraw() {
       ${ppR.map((r, i) => { const [a, b] = cl(r); return b - a < 5 ? '' : `<div class="pp-r" data-i="${i}" style="left:${pct(a)};width:${wd(a, b)}">${r[0] >= PP0 ? '<i class="pp-h l"></i>' : ''}${(b - a) >= 120 ? `<span>${mHM(r[0])}–${mHM(r[1])}</span>` : ''}${r[1] <= PP1 ? '<i class="pp-h r"></i>' : ''}</div>` }).join('')}
     </div>
     <div class="pp-ax">${ticks.join('')}</div>
-    <div class="pp-sum">${ppR.length ? ppR.map(([a, b], i) => `<span class="gch">${mHM(a)}–${mHM(b)}<button type="button" data-ppx="${i}" aria-label="Usuń ${mHM(a)}–${mHM(b)}">×</button></span>`).join('') : '<p class="pp-hint">Nic jeszcze nie zaznaczone.</p>'}</div>`;
+    <div class="pp-sum">${ppR.length ? ppR.map(([a, b], i) => `<span class="gch">${mHM(a)}–${mHM(b)}<button type="button" data-ppx="${i}" aria-label="Usuń ${mHM(a)}–${mHM(b)}">${IC('x')}</button></span>`).join('') : '<p class="pp-hint">Nic jeszcze nie zaznaczone.</p>'}</div>`;
 }
 const ppAt = (e, tr) => { const r = tr.getBoundingClientRect(); return PP0 + Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * (PP1 - PP0) };
 const snap = m => Math.round(m / 15) * 15;
@@ -1341,7 +1342,7 @@ function openPlanForm(p, day) {
 }
 let plGyms = [];
 function drawPlGyms() {
-  $('pl-gyms').innerHTML = plGyms.map((g, i) => `<span class="gch">${esc(g)}<button type="button" data-gx="${i}" aria-label="Usuń ${esc(g)}">×</button></span>`).join('');
+  $('pl-gyms').innerHTML = plGyms.map((g, i) => `<span class="gch">${esc(g)}<button type="button" data-gx="${i}" aria-label="Usuń ${esc(g)}">${IC('x')}</button></span>`).join('');
   $('pl-gym').placeholder = plGyms.length ? '+ Dodaj kolejną siłownię' : 'Stuknij i wybierz albo wpisz';
 }
 function addPlGym(v) {
@@ -1505,7 +1506,7 @@ function histHTML(list, urls, st) {
     const sets = w.sets || [], best = sets.reduce((a, x) => +x.weight > (a ? +a.weight : -1) ? x : a, null);
     const exN = new Set(sets.map(x => norm(x.exercise))).size;
     const what = [w.gym, sets.length ? `${exN} ${exN === 1 ? 'ćwiczenie' : exN < 5 ? 'ćwiczenia' : 'ćwiczeń'} · ${sets.length} ${serie(sets.length)}` : '', best && +best.weight ? `max ${f1(+best.weight)} kg (${best.exercise})` : ''].filter(Boolean).join(' · ');
-    return `${head}<details class="ph-it"><summary><span class="ph-d"><b>${d.getDate()}</b>${esc(d.toLocaleDateString('pl-PL', { weekday: 'short' }))}</span><span class="ph-t"><b>${esc(kindLabel(w) || 'Trening')}</b><small>${esc(what || 'bez szczegółów')}</small></span>${w.photo_path || w.video_path ? `<span class="ph-i" aria-label="ze zdjęciem">${w.video_path ? '🎬' : '📷'}</span>` : ''}</summary>${postHTML(w, urls)}</details>`;
+    return `${head}<details class="ph-it"><summary><span class="ph-d"><b>${d.getDate()}</b>${esc(d.toLocaleDateString('pl-PL', { weekday: 'short' }))}</span><span class="ph-t"><b>${esc(kindLabel(w) || 'Trening')}</b><small>${esc(what || 'bez szczegółów')}</small></span>${w.photo_path || w.video_path ? `<span class="ph-i" aria-label="ze zdjęciem">${w.video_path ? IC('video') : IC('camera')}</span>` : ''}</summary>${postHTML(w, urls)}</details>`;
   }).join('');
 }
 

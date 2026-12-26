@@ -1,4 +1,5 @@
 -- Gruszczyńscy: optymalizacja bazy (wg zasad Supabase Postgres Best Practices).
+-- Wgrane do bazy 26.12.2026.
 -- Bezpieczne do uruchomienia wiele razy. Nie zmienia tego, kto co widzi: tylko przyspiesza.
 -- Wymaga wcześniejszego setup.sql i teams.sql.
 

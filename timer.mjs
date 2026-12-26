@@ -26,7 +26,7 @@ async function clearNote() {
   try { const reg = await navigator.serviceWorker.ready; (await reg.getNotifications({ tag: 'workout-timer' })).forEach(n => n.close()) } catch {}
 }
 const noteBtn = () => canNote() && Notification.permission === 'default'
-  ? '<button type="button" class="tm-lock" data-tma="lock">🔔 Pokazuj timer na ekranie blokady</button>' : '';
+  ? '<button type="button" class="tm-lock" data-tma="lock">' + globalThis.IC('bell') + ' Pokazuj timer na ekranie blokady</button>' : '';
 
 function lastTraining() {
   const today = K.key(new Date()); let d = '';

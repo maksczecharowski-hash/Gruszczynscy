@@ -863,11 +863,23 @@ section[id^="v-"]:not([hidden]){animation:vIn .22s cubic-bezier(.2,.8,.2,1)}
 .set.fresh,.wk-row.fresh{animation:rowIn .28s cubic-bezier(.2,.8,.2,1)}
 @keyframes rowIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){section[id^="v-"]:not([hidden]),.sc.pr,.set.fresh,.wk-row.fresh{animation:none}.seg button,.pg-chips button,.rest-pick button{transition:none}}
+
+/* Ikony (Lucide, licencja ISC) */
+.ic{width:1.15em;height:1.15em;vertical-align:-.2em;flex:none;display:inline-block}
+.sc .ic{width:13px;height:13px;vertical-align:-2px;margin-right:2px}
+.pos .ic{width:20px;height:20px;vertical-align:middle}
+.r1 .pos{color:#ffcc4d}.r2 .pos{color:#c9ccd3}.r3 .pos{color:#d08a54}
+.feed-tabs .ic{margin-right:6px}
+.sh-x .ic,.gm-x .ic{width:20px;height:20px;vertical-align:middle}
+.x .ic,.ed-sx .ic,[data-bwdel] .ic{width:16px;height:16px;vertical-align:middle}
+.ph-i .ic{width:16px;height:16px}
 </style>
 </head>
 <body>
 <div id="splash" aria-hidden="true"><div class="sp-in"><div class="sp-w"><span style="--i:0">G</span><span style="--i:1">r</span><span style="--i:2">u</span><span style="--i:3">s</span><span style="--i:4">z</span><span style="--i:5">c</span><span style="--i:6">z</span><span style="--i:7">y</span><span style="--i:8">ń</span><span style="--i:9">s</span><span style="--i:10">c</span><span style="--i:11">y</span></div><div class="sp-bar"><i></i></div></div></div>
-<script>{const sp=document.getElementById('splash');let gone=false;const go=()=>{if(gone)return;gone=true;sp.classList.add('out');setTimeout(()=>sp.remove(),650)};setTimeout(go,matchMedia('(prefers-reduced-motion: reduce)').matches?900:2300);sp.addEventListener('click',go)}</script>
+<script>
+window.IC=(()=>{const P={"dumbbell": "<path d=\"M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z\"/> <path d=\"m2.5 21.5 1.4-1.4\"/> <path d=\"m20.1 3.9 1.4-1.4\"/> <path d=\"M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z\"/> <path d=\"m9.6 14.4 4.8-4.8\"/>", "utensils": "<path d=\"M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2\"/> <path d=\"M7 2v20\"/> <path d=\"M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2zm0 0v7\"/>", "map-pin": "<path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\"/> <circle cx=\"12\" cy=\"10\" r=\"3\"/>", "trophy": "<path d=\"M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2\"/> <path d=\"M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2\"/> <path d=\"M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3\"/> <path d=\"M4 22h16\"/> <path d=\"M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z\"/> <path d=\"M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3\"/>", "crown": "<path d=\"M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z\"/> <path d=\"M5 21h14\"/>", "medal": "<path d=\"M7.21 15 2.66 7.14a2 2 0 0 1 .13-2.2L4.4 2.8A2 2 0 0 1 6 2h12a2 2 0 0 1 1.6.8l1.6 2.14a2 2 0 0 1 .14 2.2L16.79 15\"/> <path d=\"M11 12 5.12 2.2\"/> <path d=\"m13 12 5.88-9.8\"/> <path d=\"M8 7h8\"/> <circle cx=\"12\" cy=\"17\" r=\"5\"/> <path d=\"M12 18v-2h-.5\"/>", "search": "<path d=\"m21 21-4.34-4.34\"/> <circle cx=\"11\" cy=\"11\" r=\"8\"/>", "bell": "<path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/> <path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/>", "video": "<path d=\"m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5\"/> <rect x=\"2\" y=\"6\" width=\"14\" height=\"12\" rx=\"2\"/>", "camera": "<path d=\"M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z\"/> <circle cx=\"12\" cy=\"13\" r=\"3\"/>", "x": "<path d=\"M18 6 6 18\"/> <path d=\"m6 6 12 12\"/>"};return(n,c='ic')=>`<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[n]||''}</svg>`})();
+{const sp=document.getElementById('splash');let gone=false;const go=()=>{if(gone)return;gone=true;sp.classList.add('out');setTimeout(()=>sp.remove(),650)};setTimeout(go,matchMedia('(prefers-reduced-motion: reduce)').matches?900:2300);sp.addEventListener('click',go)}</script>
 <header class="hdr">
  <div class="wrap top">
   <div class="hello"><span id="hdr-date"></span><b id="hello" class="brand">Gruszczyńscy</b></div>
@@ -1015,7 +1027,7 @@ section[id^="v-"]:not([hidden]){animation:vIn .22s cubic-bezier(.2,.8,.2,1)}
   <div id="members"></div>
   <div id="rank"></div>
   <div id="team-top"></div>
-  <div id="feed-tabs" class="seg feed-tabs" hidden><button type="button" data-ft="workout" class="on">🏋️ Treningi</button><button type="button" data-ft="meal">🍽️ Jedzenie</button></div>
+  <div id="feed-tabs" class="seg feed-tabs" hidden><button type="button" data-ft="workout" class="on"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z"/> <path d="m2.5 21.5 1.4-1.4"/> <path d="m20.1 3.9 1.4-1.4"/> <path d="M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z"/> <path d="m9.6 14.4 4.8-4.8"/></svg>Treningi</button><button type="button" data-ft="meal"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/> <path d="M7 2v20"/> <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2zm0 0v7"/></svg>Jedzenie</button></div>
   <div id="team-feed"></div>
  </section>
  <section id="v-plan" hidden>
@@ -1051,7 +1063,7 @@ section[id^="v-"]:not([hidden]){animation:vIn .22s cubic-bezier(.2,.8,.2,1)}
  <form id="scan-f" autocomplete="off"><input id="scan-code" inputmode="numeric" placeholder="albo wpisz numer spod kodu" aria-label="Numer kodu kreskowego"><button>Szukaj</button></form>
  <button id="scan-x" type="button">Zamknij</button>
 </div></div>
-<div id="set-sheet" class="side" hidden role="dialog" aria-modal="true" aria-label="Ustawienia"><div class="sh-in"><button id="set-x" type="button" class="sh-x" aria-label="Zamknij">✕</button><h2 class="set-h">Ustawienia</h2>
+<div id="set-sheet" class="side" hidden role="dialog" aria-modal="true" aria-label="Ustawienia"><div class="sh-in"><button id="set-x" type="button" class="sh-x" aria-label="Zamknij"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/> <path d="m6 6 12 12"/></svg></button><h2 class="set-h">Ustawienia</h2>
  <section class="card set-sec" id="goals">
   <h3>Twoje cele dzienne</h3>
   <button type="button" id="adv-open" class="adv-open">Policz cele z doradcą</button>
@@ -1072,7 +1084,7 @@ section[id^="v-"]:not([hidden]){animation:vIn .22s cubic-bezier(.2,.8,.2,1)}
   <p id="bk-msg" class="note" style="margin-top:8px"></p>
  </section>
 </div></div>
-<div id="sheet" hidden role="dialog" aria-modal="true" aria-label="Profil"><div class="sh-in"><button id="sh-x" type="button" class="sh-x" aria-label="Zamknij">✕</button><div id="sh-body"></div></div></div>
+<div id="sheet" hidden role="dialog" aria-modal="true" aria-label="Profil"><div class="sh-in"><button id="sh-x" type="button" class="sh-x" aria-label="Zamknij"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/> <path d="m6 6 12 12"/></svg></button><div id="sh-body"></div></div></div>
 <div id="toast" hidden role="status"><span id="toast-t"></span><button id="toast-u">Cofnij</button></div>
 
 <script>
@@ -1134,7 +1146,7 @@ function render(){
 
  $('meals').innerHTML=TYPES.map(ty=>{
   const l=ms.filter(m=>(TYPES.includes(m.type)?m.type:'Przekąska')===ty);if(!l.length)return'';
-  return `<div class="grp"><h3>${ty}<span>${fmt(l.reduce((a,m)=>a+num(m.kcal),0))} kcal</span></h3>${l.map(m=>`<div class="item${editing===m.id?' editing':''}" data-id="${esc(m.id)}"><button class="body" data-edit title="Edytuj">${esc(m.name)}<small>${esc(macroTxt(m))}</small></button><b>${fmt(num(m.kcal))}</b><button class="x" data-del aria-label="Usuń ${esc(m.name)}">×</button></div>`).join('')}</div>`;
+  return `<div class="grp"><h3>${ty}<span>${fmt(l.reduce((a,m)=>a+num(m.kcal),0))} kcal</span></h3>${l.map(m=>`<div class="item${editing===m.id?' editing':''}" data-id="${esc(m.id)}"><button class="body" data-edit title="Edytuj">${esc(m.name)}<small>${esc(macroTxt(m))}</small></button><b>${fmt(num(m.kcal))}</b><button class="x" data-del aria-label="Usuń ${esc(m.name)}">${IC('x')}</button></div>`).join('')}</div>`;
  }).join('')||'<div class="es"><b>Pusty talerz</b><p>Nic jeszcze nie wpisano na ten dzień. Dodaj pierwszy posiłek powyżej.</p></div>';
 
  const seen=new Map();
@@ -1158,7 +1170,7 @@ function render(){
   const pv=i=>prev[i]?`${num(prev[i].w)?f1(num(prev[i].w)):'BW'}×${fmt(num(prev[i].r))}`:'–';
   return `<div class="grp wkx"><div class="wk-h"><b>${esc(e)}</b><span>${pr?'rekord '+f1(pr)+' kg':''}</span></div>${mv}
    <div class="wk-row wk-th"><span>Seria</span><span>Poprz.</span><span>kg</span><span>Powt.</span><span></span></div>
-   ${l.map((s,i)=>`<div class="item set wk-row${s.drops&&s.drops.length?' drop':''}${num(s.w)&&num(s.w)>=pr?' top':''}" data-id="${esc(s.id)}"><span class="n">${i+1}</span><span class="pv">${pv(i)}</span><span class="kg">${num(s.w)?f1(num(s.w)):'BW'}</span><span class="rp">${fmt(num(s.r))}</span><button class="x" data-sdel aria-label="Usuń serię">×</button>${dropsTxt(s)}</div>`).join('')}
+   ${l.map((s,i)=>`<div class="item set wk-row${s.drops&&s.drops.length?' drop':''}${num(s.w)&&num(s.w)>=pr?' top':''}" data-id="${esc(s.id)}"><span class="n">${i+1}</span><span class="pv">${pv(i)}</span><span class="kg">${num(s.w)?f1(num(s.w)):'BW'}</span><span class="rp">${fmt(num(s.r))}</span><button class="x" data-sdel aria-label="Usuń serię">${IC('x')}</button>${dropsTxt(s)}</div>`).join('')}
    <button class="again" data-again="${esc(l[l.length-1].id)}">+ Seria jak ostatnia</button></div>`;
  };
  const blocks=nums.map(n=>{
@@ -1254,7 +1266,7 @@ const setSess=(d,n)=>{const m=sessMap();m[d]=n;for(const k of Object.keys(m).sor
 const sessNums=d=>{const a=[...new Set([...S.sets.values()].filter(s=>s.date===d).map(sn))];const c=curSess(d);if(!a.includes(c))a.push(c);return a.sort((x,y)=>x-y)};
 // dropset: zrzuty ciężaru zaraz po serii
 const dropsTxt=s=>s.drops&&s.drops.length?`<small class="drs">${s.drops.map(d=>`<span class="dr">→ ${num(d[0])?f1(num(d[0])):'0'} × ${fmt(num(d[1]))}</span>`).join(' ')} <em class="drop-b">dropset</em></small>`:'';
-const dropRow=w=>`<div class="drop-r"><input type="text" inputmode="decimal" autocomplete="off" min="0" step="any" class="d-w" placeholder="kg" aria-label="Ciężar zrzutu (kg)" value="${w??''}"><span>×</span><input type="number" inputmode="numeric" min="1" step="1" class="d-r" placeholder="powt." aria-label="Powtórzenia zrzutu"><button type="button" class="x d-x" aria-label="Usuń zrzut">×</button></div>`;
+const dropRow=w=>`<div class="drop-r"><input type="text" inputmode="decimal" autocomplete="off" min="0" step="any" class="d-w" placeholder="kg" aria-label="Ciężar zrzutu (kg)" value="${w??''}"><span>×</span><input type="number" inputmode="numeric" min="1" step="1" class="d-r" placeholder="powt." aria-label="Powtórzenia zrzutu"><button type="button" class="x d-x" aria-label="Usuń zrzut">${IC('x')}</button></div>`;
 const r25=x=>Math.max(0,Math.round(x/2.5)*2.5);
 const nextDropW=()=>{const ws=[...$('s-drop-rows').querySelectorAll('.d-w')].map(i=>num(i.value)).filter(Boolean);const base=ws.length?ws[ws.length-1]:num($('s-w').value);return base?r25(base*0.8):''};
 function setDrop(on){

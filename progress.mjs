@@ -12,6 +12,7 @@ let tab = localStorage.getItem('kis-prog-tab') || 'ex';
 let ex = localStorage.getItem('kis-prog-ex') || '';
 
 // --- dane ---
+const IC = (n, c) => globalThis.IC(n, c);
 let metric = localStorage.getItem('kis-prog-m') || 'w', range = localStorage.getItem('kis-prog-r') || 'all', bwRange = localStorage.getItem('kis-bw-r') || 'all';
 const RANGES = [['30', '1M'], ['90', '3M'], ['365', 'Rok'], ['all', 'Całość']];
 function myExercises() {
@@ -80,7 +81,7 @@ function drawEx() {
   if (!ex || !list.some(e => fold(e.n) === fold(ex))) ex = list[0].n;
   if (document.activeElement !== pick) pick.value = ex;
   const chips = list.slice(0, 8); if (!chips.some(e => fold(e.n) === fold(ex))) chips.unshift(list.find(e => fold(e.n) === fold(ex)));
-  $('prog-chips').innerHTML = chips.map(e => `<button type="button" data-ex="${esc(e.n)}" class="${fold(e.n) === fold(ex) ? 'on' : ''}">${esc(e.n)}</button>`).join('') + (list.length > chips.length || list.length > 3 ? '<button type="button" data-find="1">🔍 Szukaj</button>' : '');
+  $('prog-chips').innerHTML = chips.map(e => `<button type="button" data-ex="${esc(e.n)}" class="${fold(e.n) === fold(ex) ? 'on' : ''}">${esc(e.n)}</button>`).join('') + (list.length > chips.length || list.length > 3 ? '<button type="button" data-find="1">' + IC('search') + ' Szukaj</button>' : '');
   const { bw, pts: all } = seriesFor(ex);
   const useVol = metric === 'v' && !bw;
   $('prog-metric').hidden = bw;
@@ -116,7 +117,7 @@ function drawBw() {
   $('bw-stats').innerHTML = `<div class="pg-big"><small>Teraz</small><b>${f1(last.v)}<i>kg</i></b><span>${dm(last.date)}</span></div>
     <div class="pg-side">${dm1 ? `<span class="pg-delta ${dm1.cls}">${dm1.txt}</span><small>przez miesiąc</small>` : ''}${d0 ? `<small>od początku: ${d0.txt}</small>` : ''}</div>`;
   $('bw-note').textContent = 'Widzisz to tylko Ty. Wagę w profilu (dla ekipy) zmieniasz osobno.';
-  $('bw-list').innerHTML = all.slice(-5).reverse().map(p => `<li><span>${dm(p.date)}</span><b>${f1(p.v)} kg</b><button type="button" data-bwdel="${esc(p.id)}" aria-label="Usuń wpis z ${dm(p.date)}">✕</button></li>`).join('');
+  $('bw-list').innerHTML = all.slice(-5).reverse().map(p => `<li><span>${dm(p.date)}</span><b>${f1(p.v)} kg</b><button type="button" data-bwdel="${esc(p.id)}" aria-label="Usuń wpis z ${dm(p.date)}">${IC('x')}</button></li>`).join('');
 }
 function draw() {
   if (!$('prog') || $('v-trening').hidden) return;

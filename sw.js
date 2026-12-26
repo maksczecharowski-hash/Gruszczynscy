@@ -1,5 +1,5 @@
 // Wersję podnieś przy każdej zmianie plików, żeby telefon pobrał nowe.
-const V='kalorie-serie-v66';
+const V='kalorie-serie-v67';
 const FILES=['./','index.html','team.mjs','gyms.mjs','gymmap.mjs','leaflet.mjs','leaflet.css','scanner.mjs','exercises.mjs','timer.mjs','progress.mjs','rest.mjs','advisor.mjs','zxing.mjs','supabase.mjs','config.js','manifest.webmanifest','icon-192.png','icon-512.png','apple-touch-icon.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});

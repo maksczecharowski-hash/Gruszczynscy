@@ -18,7 +18,7 @@ function build() {
   el.id = 'gm'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Mapa siłowni');
   el.innerHTML = `<div class="gm-top">
      <input id="gm-q" type="search" placeholder="Szukaj siłowni lub ulicy" autocomplete="off" aria-label="Szukaj siłowni">
-     <button type="button" class="gm-x" id="gm-x" aria-label="Zamknij mapę">✕</button>
+     <button type="button" class="gm-x" id="gm-x" aria-label="Zamknij mapę">${globalThis.IC('x')}</button>
    </div>
    <div id="gm-map"></div>
    <div class="gm-leg"><span><i class="d mine"></i>byłeś tu</span><span><i class="d team"></i>ekipa tu trenuje</span><span><i class="d"></i>inne</span></div>
