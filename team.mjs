@@ -252,6 +252,12 @@ async function saveProfile(fn, ln, blob, body) {
 }
 
 // Po zalogowaniu: sprawdź profil. Bez internetu wpuść, jeśli profil był już kompletny.
+// ---------- posty z jedzeniem (workouts.type = 'meal') ----------
+let mealsOn = false, feedTab = 'workout';
+const tw = q => (mealsOn ? q.eq('type', 'workout') : q);
+const pubMealKey = () => K.day() + '|' + (team || '');
+const mealMap = () => { try { return JSON.parse(LS.get('kis-pubm') || '{}') } catch { return {} } };
+
 // ---------- ekipy: każda grupa znajomych osobno ----------
 let teams = [], team = null, teamsOn = false, teamIds = new Set();
 const curTeam = () => teams.find(t => t.id === team) || null;
@@ -377,6 +383,8 @@ async function afterAuth() {
   profiles.set(me.id, me);
   await loadTeams();
   if (teamsOn && !team) { renderTeamGate(); return }
+  { const pr = await sb.from('workouts').select('type').limit(1); mealsOn = !pr.error }
+  $('feed-tabs').hidden = false; renderMealPub();
   hideGate(); renderBar(); renderMeBtn(); aiVisible(); checkNewBadges(); syncNow(); renderPushBanner(); setHello();
   if (!LS.get('kis-adv-' + user.id)) { LS.set('kis-adv-' + user.id, '1'); openAdvisor({ first: true }) } if (view === 'dzis') loadTodayTeam(true); renderPub(); planGate(); loaded = false; loadGyms(); loadMyWorkouts();
   sb.from('sets').update({ exercise: 'Allahy' }).eq('user_id', user.id).in('exercise', ['Allahy (spięcia na wyciągu klęcząc)', 'Allachy']).then(() => {}, () => {});
@@ -420,15 +428,16 @@ async function loadFeed() {
   $('team-feed').innerHTML = '<p class="empty">Ładuję treningi ekipy…</p>';
   try {
     const gym = $('team-gym').value;
-    let q = tq(sb.from('workouts').select('*,sets(*)')).gte('done_on', feedFrom()).order('created_at', { ascending: false }).limit(60);
+    let q = tq(sb.from('workouts').select('*,sets(*)')); if (mealsOn) q = q.eq('type', feedTab); else if (feedTab === 'meal') q = q.eq('id', '00000000-0000-0000-0000-000000000000');
+    q = q.gte('done_on', feedFrom()).order('created_at', { ascending: false }).limit(60);
     if (gym) q = q.eq('gym', gym);
     const [w, p, g, top, rk, act] = await Promise.all([
       q,
       sb.from('profiles').select('*'),
       tq(sb.from('workouts').select('gym')).not('gym', 'is', null).order('created_at', { ascending: false }).limit(300),
       (teamsOn && team ? sb.from('sets').select('exercise,weight,reps,user_id,workouts!inner(team_id)').eq('workouts.team_id', team) : sb.from('sets').select('exercise,weight,reps,user_id')).gt('weight', 0).order('weight', { ascending: false }).limit(1000),
-      tq(sb.from('workouts').select('user_id,done_on,duration_min,sets(*)')).gte('done_on', weekStart()).limit(1000),
-      tq(sb.from('workouts').select('user_id,done_on')).order('done_on', { ascending: false }).limit(5000)
+      tw(tq(sb.from('workouts').select('user_id,done_on,duration_min,sets(*)'))).gte('done_on', weekStart()).limit(1000),
+      tw(tq(sb.from('workouts').select('user_id,done_on'))).order('done_on', { ascending: false }).limit(5000)
     ]);
     for (const r of [w, p, g, top]) if (r.error) throw r.error;
     profiles = new Map(p.data.map(x => [x.id, x]));
@@ -545,14 +554,37 @@ const FEED_DAYS = 7;
 const feedFrom = () => { const d = new Date(); d.setDate(d.getDate() - FEED_DAYS); return K.key(d) };
 function renderFeed(rows, urls) {
   const note = '<p class="note feed-arch">Starsze niż tydzień treningi są w archiwum: stuknij w osobę, żeby zobaczyć całą jej historię.</p>';
+  if (feedTab === 'meal' && !mealsOn) { $('team-feed').innerHTML = '<p class="empty">Posty z jedzeniem zadziałają po wklejeniu krótkiego SQL w Supabase (instrukcja w czacie).</p>'; return }
+  if (!rows.length && feedTab === 'meal') { $('team-feed').innerHTML = '<p class="empty">W ostatnim tygodniu nikt nie pokazał, co jadł. Zrób to w zakładce Posiłki: „Pokaż ekipie, co dziś jadłeś”.</p>'; return }
   if (!rows.length) { $('team-feed').innerHTML = '<p class="empty">W ostatnim tygodniu nikt nic nie opublikował. Zapisz serie w zakładce Trening i kliknij „Opublikuj trening”.</p>' + note; return }
-  $('team-feed').innerHTML = '<h3 style="margin-top:16px">Ostatnie treningi <span>7 dni</span></h3>' + rows.map(w => postHTML(w, urls)).join('') + note;
+  $('team-feed').innerHTML = `<h3 style="margin-top:16px">${feedTab === 'meal' ? 'Co jedli' : 'Ostatnie treningi'} <span>7 dni</span></h3>` + rows.map(w => postHTML(w, urls)).join('') + note;
 }
 const postCache = new Map();
 // rekordy: najcięższa seria danej osoby w danym ćwiczeniu (z danych „Rekordy ekipy”)
 const prMap = new Map();
 const prKey = (u, e) => u + '|' + norm(e);
+const MEAL_T = ['Śniadanie', 'Drugie śniadanie', 'Obiad', 'Przekąska', 'Kolacja'];
+function mealPostHTML(w, urls) {
+  const p = who(w.user_id), name = fullName(p), ms = Array.isArray(w.meals) ? w.meals : [];
+  const sum = k => Math.round(ms.reduce((a, m) => a + (+m[k] || 0), 0));
+  const kcal = sum('kcal'), prot = sum('p'), goal = +(w.meals_goal || 0);
+  const when = Date.now() - new Date(w.created_at || 0).getTime() < 3 * 864e5 ? ago(w.created_at) : K.parse(w.done_on).toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'short' });
+  const img = w.photo_path && urls.get(w.photo_path);
+  const groups = MEAL_T.map(t => [t, ms.filter(m => (MEAL_T.includes(m.type) ? m.type : 'Przekąska') === t)]).filter(([, l]) => l.length);
+  return `<article class="post meal">
+    <div class="post-top"><button type="button" class="post-h" data-prof="${esc(w.user_id)}">${avatar(p, urls.get(p.avatar_path))}<div><b>${esc(name)}</b><small>${esc(when)} · 🍽️ jedzenie</small></div></button></div>
+    <p class="post-t">Jedzenie · ${fmt(kcal)} kcal</p>
+    ${w.note ? `<p class="post-n">${esc(w.note)}</p>` : ''}
+    <div class="poststats vol" style="--n:3"><div><small>Kalorie</small><b>${fmt(kcal)}</b></div><div><small>Białko</small><b>${prot} g</b></div><div><small>Posiłki</small><b>${ms.length}</b></div></div>
+    ${goal ? `<div class="pm-goal" title="${kcal} z ${goal} kcal"><i style="width:${Math.min(100, Math.round(kcal / goal * 100))}%"></i></div>` : ''}
+    ${img ? `<img class="ph" src="${esc(img)}" alt="Zdjęcie jedzenia: ${esc(name)}" loading="lazy">` : ''}
+    ${groups.length ? `<div class="pmeal">${groups.map(([t, l]) => `<div class="pm-g"><small>${esc(t)}</small>${l.map(m => `<div class="pm-i"><span>${esc(m.name)}</span><span>${fmt(+m.kcal || 0)} kcal</span></div>`).join('')}</div>`).join('')}</div>` : ''}
+    <div class="rx" data-rx="${esc(w.id)}"></div>
+    ${w.user_id === user.id ? `<div class="post-own"><button class="del" type="button" data-del="${esc(w.id)}" data-photo="${esc(w.photo_path || '')}" data-video="">Usuń post</button></div>` : ''}
+  </article>`;
+}
 function postHTML(w, urls) {
+  if (w.type === 'meal') { postCache.set(w.id, w); return mealPostHTML(w, urls) }
   postCache.set(w.id, w);
   const sets = (w.sets || []).slice().sort((a, b) => a.position - b.position);
   const ex = [];
@@ -597,6 +629,53 @@ $('team-feed').addEventListener('click', async e => {
 });
 $('team-ref').onclick = loadFeed;
 $('team-chip').onclick = () => openTeamSheet();
+$('feed-tabs').addEventListener('click', e => {
+  const b = e.target.closest('[data-ft]'); if (!b || b.dataset.ft === feedTab) return;
+  feedTab = b.dataset.ft; $('feed-tabs').querySelectorAll('[data-ft]').forEach(x => x.classList.toggle('on', x === b)); loaded = false; loadFeed();
+});
+let mealPhoto = null;
+function renderMealPub() {
+  const box = $('mpub'); if (!box) return;
+  box.hidden = !(configured && user && me);
+  if (box.hidden) return;
+  const ms = K.dayMeals(), kcal = Math.round(ms.reduce((a, m) => a + (+m.kcal || 0), 0)), prot = Math.round(ms.reduce((a, m) => a + (+m.p || 0), 0));
+  const t = curTeam();
+  $('mpub-sum').innerHTML = ms.length ? `<b>${ms.length}</b> ${ms.length === 1 ? 'posiłek' : ms.length < 5 ? 'posiłki' : 'posiłków'} · <b>${fmt(kcal)} kcal</b> · <b>${prot} g</b> białka${t ? ` · zobaczy ekipa „${esc(t.name)}”` : ''}` : 'Najpierw dodaj posiłki z tego dnia, a potem pokaż je ekipie.';
+  $('mpub-go').disabled = !ms.length;
+  $('mpub-go').textContent = mealMap()[pubMealKey()] ? 'Zaktualizuj post z jedzeniem' : 'Opublikuj jedzenie';
+}
+$('mpub-photo').addEventListener('change', async e => {
+  const f = e.target.files[0]; mealPhoto = null; $('mpub-prev').hidden = true; if (!f) return;
+  try { mealPhoto = await shrink(f); $('mpub-prev').src = URL.createObjectURL(mealPhoto); $('mpub-prev').hidden = false; $('lb-mphoto').classList.add('on') } catch { $('mpub-msg').textContent = 'Nie udało się wczytać zdjęcia.' }
+});
+$('mpub-go').addEventListener('click', async () => {
+  const msg = $('mpub-msg'), go = $('mpub-go'), ms = K.dayMeals();
+  if (!ms.length) return;
+  if (!mealsOn) { msg.textContent = 'Posty z jedzeniem zadziałają po wklejeniu krótkiego SQL w Supabase (instrukcja w czacie).'; return }
+  go.disabled = true; msg.textContent = 'Publikuję…';
+  try {
+    const key = pubMealKey(), map = mealMap();
+    const snap = ms.slice(0, 40).map(m => ({ name: String(m.name || '').slice(0, 80), kcal: Math.round(+m.kcal || 0), p: Math.round((+m.p || 0) * 10) / 10, c: Math.round((+m.c || 0) * 10) / 10, f: Math.round((+m.f || 0) * 10) / 10, type: m.type || '' }));
+    const row = { done_on: K.day(), type: 'meal', meals: snap, meals_goal: Math.round(+K.goals().goal || 0) || null, note: $('mpub-note').value.trim() || null };
+    let id = map[key], oldPhoto = null;
+    if (id) { const { data } = await sb.from('workouts').select('id,photo_path').eq('id', id).maybeSingle(); if (!data) id = null; else oldPhoto = data.photo_path }
+    if (id) { if (!row.note) delete row.note; const r = await sb.from('workouts').update(row).eq('id', id); if (r.error) throw r.error }
+    else { if (teamsOn && team) row.team_id = team; const r = await sb.from('workouts').insert(row).select('id').single(); if (r.error) throw r.error; id = r.data.id }
+    map[key] = id; LS.set('kis-pubm', JSON.stringify(map));
+    if (mealPhoto) {
+      msg.textContent = 'Wysyłam zdjęcie…';
+      const path = `${user.id}/${id}-m${Date.now()}.jpg`;
+      const up = await sb.storage.from('photos').upload(path, mealPhoto, { contentType: 'image/jpeg' }); if (up.error) throw up.error;
+      const u = await sb.from('workouts').update({ photo_path: path }).eq('id', id); if (u.error) throw u.error;
+      if (oldPhoto) sb.storage.from('photos').remove([oldPhoto]).catch(() => {});
+    }
+    mealPhoto = null; $('mpub-photo').value = ''; $('mpub-prev').hidden = true; $('mpub-note').value = '';
+    msg.innerHTML = 'Opublikowano. Zobacz w zakładce <a href="#ekipa">ekipy</a> → Jedzenie.';
+    loaded = false; renderMealPub();
+  } catch (err) { msg.textContent = /type|meals/.test(String(err && err.message)) ? 'Baza nie ma jeszcze pól na jedzenie. Wklej SQL z czatu.' : errText(err) }
+  go.disabled = false;
+});
+addEventListener('kis-render', () => renderMealPub());
 $('team-gym').onchange = loadFeed;
 
 // ---------- reakcje (lubię to, serce) i komentarze ----------
@@ -899,7 +978,7 @@ async function openEdit(id) {
   let w = postCache.get(id);
   const r = await sb.from('workouts').select('*,sets(*)').eq('id', id).maybeSingle();
   if (r.data) w = r.data;
-  if (!w || w.user_id !== user.id) return;
+  if (!w || w.user_id !== user.id || w.type === 'meal') return;
   Object.assign(ED, { w, photo: null, video: null, dropPhoto: false, dropVideo: false });
   $('ed-when').textContent = 'Trening z ' + K.parse(w.done_on).toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' }) + '.';
   $('ed-kind').value = w.kind || ''; $('ed-dur').value = w.duration_min || ''; $('ed-km').value = w.distance_km ? String(+w.distance_km).replace('.', ',') : '';
@@ -1324,7 +1403,7 @@ const PF_PAGE = 20;
 let histN = 15, myW = null;
 async function loadMyWorkouts() {
   if (!(configured && user && me && sb)) return;
-  const r = await sb.from('workouts').select('*').eq('user_id', user.id).order('done_on', { ascending: false }).limit(500);
+  const r = await tw(sb.from('workouts').select('*').eq('user_id', user.id)).order('done_on', { ascending: false }).limit(500);
   if (!r.error) { myW = r.data; setMyGyms(myW.map(w => w.gym)); renderHist() }
 }
 function renderHist() {
@@ -1356,7 +1435,7 @@ const DEAD = /(martw|deadlift|\bmc\b)/i, NOT_DEAD = /(rumu[ńn]|\brdl\b|prost\w*
 const MEDAL = ['b-t25', 'b-t50', 'b-t100', 'b-t250', 'b-t500', 'b-top'];
 async function badgesFor(uid) {
   const [w, s] = await Promise.all([
-    sb.from('workouts').select('done_on').eq('user_id', uid).limit(5000),
+    tw(sb.from('workouts').select('done_on').eq('user_id', uid)).limit(5000),
     sb.from('sets').select('exercise,weight').eq('user_id', uid).gte('weight', 60).limit(3000)
   ]);
   const days = (w.data || []).map(x => x.done_on), wk = new Map();
@@ -1436,7 +1515,7 @@ async function openProfile(uid) {
   try {
     const [pr, ws, st, bd] = await Promise.all([
       sb.from('profiles').select('*').eq('id', uid).maybeSingle(),
-      sb.from('workouts').select('*,sets(*)', { count: 'exact' }).eq('user_id', uid).order('done_on', { ascending: false }).order('created_at', { ascending: false }).range(0, PF_PAGE - 1),
+      tw(sb.from('workouts').select('*,sets(*)', { count: 'exact' }).eq('user_id', uid)).order('done_on', { ascending: false }).order('created_at', { ascending: false }).range(0, PF_PAGE - 1),
       sb.from('sets').select('exercise,weight,reps').eq('user_id', uid).gt('weight', 0).order('weight', { ascending: false }).limit(500),
       badgesFor(uid).catch(() => null)
     ]);
@@ -1463,7 +1542,7 @@ async function openProfile(uid) {
     const more = $('pf-more');
     if (more) more.onclick = async () => {
       more.disabled = true; more.textContent = 'Ładuję…';
-      const r = await sb.from('workouts').select('*,sets(*)').eq('user_id', uid).order('done_on', { ascending: false }).order('created_at', { ascending: false }).range(shown, shown + PF_PAGE - 1);
+      const r = await tw(sb.from('workouts').select('*,sets(*)').eq('user_id', uid)).order('done_on', { ascending: false }).order('created_at', { ascending: false }).range(shown, shown + PF_PAGE - 1);
       if (r.error) { more.textContent = errText(r.error); more.disabled = false; return }
       const u2 = await signed([...r.data.map(w => w.photo_path), ...r.data.map(w => w.video_path)]);
       $('pf-list').insertAdjacentHTML('beforeend', histHTML(r.data, u2, hst));
@@ -1656,7 +1735,7 @@ async function loadTodayTeam(force) {
   if (!force && Date.now() - dtAt < 60000) return;
   dtAt = Date.now();
   try {
-    const w = await tq(sb.from('workouts').select('*,sets(*)')).gte('done_on', feedFrom()).order('created_at', { ascending: false }).limit(4);
+    const w = await tw(tq(sb.from('workouts').select('*,sets(*)'))).gte('done_on', feedFrom()).order('created_at', { ascending: false }).limit(4);
     if (w.error) throw w.error;
     if (!profiles.size || w.data.some(x => !profiles.has(x.user_id))) { const p = await sb.from('profiles').select('*'); if (!p.error) profiles = new Map(p.data.map(x => [x.id, x])) }
     const ids = w.data.map(x => x.id);

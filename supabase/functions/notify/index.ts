@@ -91,21 +91,21 @@ Deno.serve(async (req: Request) => {
     const what = (w: any) => [w?.kind, w?.gym].filter(Boolean).join(' · ');
 
     if (type === 'like') {
-      const { data: w } = await db.from('workouts').select('id,user_id,kind,gym').eq('id', body.workout_id).maybeSingle();
+      const { data: w } = await db.from('workouts').select('id,user_id,kind,gym,type').eq('id', body.workout_id).maybeSingle();
       if (!w || w.user_id === uid) return json({ sent: 0 });
       const { data: rx } = await db.from('reactions').select('kind').eq('workout_id', w.id).eq('user_id', uid).limit(1);
       if (!rx?.length) return json({ error: 'Brak polubienia.' }, 403);
       if (!(await once(`like:${w.id}:${uid}`))) return json({ sent: 0, info: 'Już powiadomiono.' });
-      return send([w.user_id], { body: `❤️ ${first} ${fem ? 'polubiła' : 'polubił'} Twój trening` + (what(w) ? `\n${what(w)}` : ''), url: './#ekipa', tag: 'like-' + w.id });
+      return send([w.user_id], { body: `❤️ ${first} ${fem ? 'polubiła' : 'polubił'} ${w.type === 'meal' ? 'Twój post z jedzeniem 🍽️' : 'Twój trening'}` + (w.type !== 'meal' && what(w) ? `\n${what(w)}` : ''), url: './#ekipa', tag: 'like-' + w.id });
     }
     if (type === 'comment') {
       const { data: c } = await db.from('comments').select('id,user_id,workout_id,body').eq('id', body.comment_id).maybeSingle();
       if (!c || c.user_id !== uid) return json({ error: 'To nie Twój komentarz.' }, 403);
-      const { data: w } = await db.from('workouts').select('id,user_id').eq('id', c.workout_id).maybeSingle();
+      const { data: w } = await db.from('workouts').select('id,user_id,type').eq('id', c.workout_id).maybeSingle();
       if (!w || w.user_id === uid) return json({ sent: 0 });
       if (!(await once(`comment:${c.id}`))) return json({ sent: 0, info: 'Już powiadomiono.' });
       const t = String(c.body).replace(/\s+/g, ' ').trim();
-      return send([w.user_id], { body: `💬 ${first} ${fem ? 'skomentowała' : 'skomentował'} Twój trening:\n„${t.length > 90 ? t.slice(0, 88) + '…' : t}”`, url: './#ekipa', tag: 'cm-' + c.id });
+      return send([w.user_id], { body: `💬 ${first} ${fem ? 'skomentowała' : 'skomentował'} ${w.type === 'meal' ? 'Twoje jedzenie' : 'Twój trening'}:\n„${t.length > 90 ? t.slice(0, 88) + '…' : t}”`, url: './#ekipa', tag: 'cm-' + c.id });
     }
     if (type === 'plan') {
       const ids = (Array.isArray(body.plan_ids) ? body.plan_ids : []).slice(0, 10);

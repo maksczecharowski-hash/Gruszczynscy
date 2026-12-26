@@ -753,6 +753,21 @@ body.locked{overflow:hidden}
 .tg-opt b{display:block;font:700 20px/1.1 "Barlow Condensed",sans-serif;margin-bottom:4px}
 .tg-opt .note{margin:0 0 8px}
 .tg-opt .ts-f{margin-top:0}
+/* ===== Jedzenie w ekipie ===== */
+.mpub{margin-top:18px;display:flex;flex-direction:column;gap:10px}
+.mpub .pub-h{margin:0}
+.mpub-sum{font-size:14px;color:var(--mute)}
+.mpub-sum b{color:var(--ink)}
+#mpub-prev{width:100%;border-radius:12px;max-height:280px;object-fit:cover}
+.feed-tabs{margin:12px 0 0}
+.pmeal{padding:4px 0 2px}
+.pm-g{padding:8px 0;border-top:1px solid var(--line)}
+.pm-g:first-child{border-top:0}
+.pm-g>small{display:block;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--mute);margin-bottom:4px}
+.pm-i{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:2px 0}
+.pm-i span:last-child{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pm-goal{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:0 14px 12px}
+.pm-goal i{display:block;height:100%;background:var(--acc)}
 /* ===== Grafit Pro: plan ===== */
 .pl-best{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 10px;margin:14px 0 4px;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
 .pl-best span{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);flex:1 1 100%}
@@ -860,6 +875,16 @@ body.locked{overflow:hidden}
   </div>
   <div id="recent" class="chips"></div>
   <div id="meals"></div>
+  <div id="mpub" class="card mpub" hidden>
+   <p class="pub-h">Pokaż ekipie, co dziś jadłeś</p>
+   <div id="mpub-sum" class="mpub-sum"></div>
+   <label class="grow">Komentarz (opcjonalnie)<input id="mpub-note" maxlength="500" placeholder="np. dzień na masie 🍗"></label>
+   <div class="pub-media"><label for="mpub-photo" class="media-b" id="lb-mphoto"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Zdjęcie jedzenia</span></label></div>
+   <input type="file" id="mpub-photo" accept="image/*" hidden>
+   <img id="mpub-prev" alt="Podgląd zdjęcia" hidden>
+   <div class="btns"><button type="button" class="pri" id="mpub-go">Opublikuj jedzenie</button></div>
+   <p id="mpub-msg" class="note" role="status"></p>
+  </div>
  </section>
 
  <section id="v-trening" hidden>
@@ -926,6 +951,7 @@ body.locked{overflow:hidden}
   <div id="members"></div>
   <div id="rank"></div>
   <div id="team-top"></div>
+  <div id="feed-tabs" class="seg feed-tabs" hidden><button type="button" data-ft="workout" class="on">🏋️ Treningi</button><button type="button" data-ft="meal">🍽️ Jedzenie</button></div>
   <div id="team-feed"></div>
  </section>
  <section id="v-plan" hidden>
@@ -1201,7 +1227,7 @@ $('next').onclick=()=>{day=shift(day,1);render()};
 $('today').onclick=()=>{day=key(new Date());render()};
 
 function route(){const v={'#posilki':'posilki','#trening':'trening','#ekipa':'ekipa','#plan':'plan'}[location.hash]||'dzis';['dzis','posilki','trening','ekipa','plan'].forEach(x=>{$('v-'+x).hidden=x!==v;$('t-'+x).classList.toggle('on',x===v);if(x===v)$('t-'+x).setAttribute('aria-current','page');else $('t-'+x).removeAttribute('aria-current')});$('wk').hidden=v!=='posilki';$('daybar').hidden=!(v==='posilki'||v==='trening');if(v==='dzis'&&day!==key(new Date())){day=key(new Date());render()}if(route.last&&route.last!==v)scrollTo(0,0);route.last=v;dispatchEvent(new CustomEvent('kis-view',{detail:v}))}
-window.KIS={key,setGoals:g=>{Object.assign(S.cfg,g);saveCfg();fillCfg()},allWeights:()=>[...S.weights.values()],putWeight:(date,kg)=>{const o=[...S.weights.values()].find(x=>x.date===date);put('weights',{id:o?o.id:uid(),date,kg,t:Date.now()})},delWeight:id=>del('weights',id),exportData:()=>({meals:[...S.meals.values()],sets:[...S.sets.values()],weights:[...S.weights.values()],cfg:{...S.cfg},del:{...S.del}}),importData:d=>{S.weights=new Map((d.weights||[]).map(x=>[x.id,x]));S.meals=new Map((d.meals||[]).map(m=>[m.id,m]));S.sets=new Map((d.sets||[]).map(x=>[x.id,x]));S.cfg=Object.assign({goal:2500,prot:140,carb:0,fat:0},d.cfg||{});S.del=d.del||{};cache(true);fillCfg();render()},allSets:()=>[...S.sets.values()],goto:d=>{day=d;render();scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})},day:()=>day,sess:()=>curSess(day),sessCount:()=>sessNums(day).length,sets:()=>[...S.sets.values()].filter(s=>s.date===day&&sn(s)===curSess(day)).sort((a,b)=>a.t-b.t),esc,f1,fmt,parse};
+window.KIS={key,setGoals:g=>{Object.assign(S.cfg,g);saveCfg();fillCfg()},allWeights:()=>[...S.weights.values()],putWeight:(date,kg)=>{const o=[...S.weights.values()].find(x=>x.date===date);put('weights',{id:o?o.id:uid(),date,kg,t:Date.now()})},delWeight:id=>del('weights',id),exportData:()=>({meals:[...S.meals.values()],sets:[...S.sets.values()],weights:[...S.weights.values()],cfg:{...S.cfg},del:{...S.del}}),importData:d=>{S.weights=new Map((d.weights||[]).map(x=>[x.id,x]));S.meals=new Map((d.meals||[]).map(m=>[m.id,m]));S.sets=new Map((d.sets||[]).map(x=>[x.id,x]));S.cfg=Object.assign({goal:2500,prot:140,carb:0,fat:0},d.cfg||{});S.del=d.del||{};cache(true);fillCfg();render()},allSets:()=>[...S.sets.values()],goto:d=>{day=d;render();scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})},day:()=>day,dayMeals:()=>[...S.meals.values()].filter(m=>m.date===day).sort((a,b)=>TYPES.indexOf(a.type)-TYPES.indexOf(b.type)||a.t-b.t),goals:()=>({...S.cfg}),sess:()=>curSess(day),sessCount:()=>sessNums(day).length,sets:()=>[...S.sets.values()].filter(s=>s.date===day&&sn(s)===curSess(day)).sort((a,b)=>a.t-b.t),esc,f1,fmt,parse};
 new MutationObserver(()=>{$('d-mac').innerHTML=$('macros').innerHTML}).observe($('macros'),{childList:true,subtree:true});$('d-mac').innerHTML=$('macros').innerHTML;
 // formularz posiłku chowany pod przyciskami
 function openMeal(a){$('mf-wrap').hidden=false;if(a==='scan')$('scan-btn').click();else if(a==='ai'){if($('ai-row').hidden){$('sc-msg').textContent='Zdjęcia AI działają po zalogowaniu.';return}$('ai-photo-btn').click()}else{$('mf-wrap').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});setTimeout(()=>$('m-name').focus({preventScroll:true}),250)}}

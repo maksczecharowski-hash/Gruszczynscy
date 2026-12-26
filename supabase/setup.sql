@@ -218,3 +218,4 @@ alter table public.notif_log enable row level security;
 revoke all on public.notif_log from anon, authenticated;
 
 -- Ekipy (osobne grupy znajomych z kodem zaproszenia): uruchom też plik supabase/teams.sql
+-- Posty z jedzeniem: uruchom też plik supabase/meals.sql
