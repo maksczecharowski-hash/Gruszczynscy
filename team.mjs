@@ -274,6 +274,32 @@ const teamActive = t => !billOn || !t || t.free_forever || !t.paid_until || Date
 const daysLeft = t => Math.ceil((Date.parse(t.paid_until) - Date.now()) / 864e5);
 const dmy = iso => { const d = new Date(iso); return `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}` };
 const payTxt = () => payInfo ? esc(payInfo) : 'Napisz do twórcy aplikacji, żeby przedłużyć dostęp.';
+
+const TRIAL_DAYS = 30;
+const tierName = n => n <= 5 ? 'do 5 osób' : n <= 10 ? 'do 10 osób' : 'powyżej 10 osób';
+function planCard(t) {
+  if (!billOn || !t || t.owner !== user.id) return '';
+  if (t.free_forever) return `<div class="plan is-free"><div class="plan-h"><b>Plan ekipy</b><span class="plan-pill">Za darmo</span></div><p class="plan-s">Ta ekipa ma darmowy dostęp bez limitu.</p></div>`;
+  const n = teamIds.size || 1, act = teamActive(t), d = daysLeft(t);
+  const trial = Date.parse(t.paid_until) - Date.parse(t.created_at || 0) <= TRIAL_DAYS * 864e5 + 36e5;
+  const [k, pill] = !act ? ['off', 'Wygasł'] : trial ? ['trial', 'Okres próbny'] : d <= 5 ? ['soon', 'Kończy się'] : ['on', 'Opłacony'];
+  const status = !act ? `Dostęp wygasł ${dmy(t.paid_until)}.` : `${trial ? 'Za darmo' : 'Opłacone'} do ${dmy(t.paid_until)} · zostało ${d} ${d === 1 ? 'dzień' : 'dni'}.`;
+  const rows = PRICES.map(([m, p], i) => { const lo = i ? PRICES[i - 1][0] + 1 : 1, cur = priceFor(n) === p;
+    return `<li class="${cur ? 'cur' : ''}"><span>${m === Infinity ? `${lo}+ osób` : `${lo}–${m} osób`}</span><b>${p} zł</b>${cur ? '<em>Twoja ekipa</em>' : ''}</li>` }).join('');
+  return `<div class="plan is-${k}"><div class="plan-h"><b>Plan ekipy</b><span class="plan-pill">${pill}</span></div>
+    <p class="plan-s">${status}</p>
+    <div class="plan-price"><b>${priceFor(n)} zł</b><span>miesięcznie za całą ekipę<br>${n} ${osoby(n)} · ${tierName(n)}</span></div>
+    <ul class="plan-tiers">${rows}</ul>
+    <p class="plan-n">Płaci jedna osoba za wszystkich. Bez automatycznego odnawiania: jeśli nie zapłacisz, posty ekipy po prostu się wstrzymają, a dane zostaną.</p>
+    ${payInfo ? `<p class="plan-pay">${esc(payInfo)}</p>` : ''}<a class="plan-reg" href="regulamin.html" target="_blank" rel="noopener">Regulamin i cennik</a></div>`;
+}
+function chipBadge(t) {
+  if (!billOn || !t || t.owner !== user.id || t.free_forever) return '';
+  if (!teamActive(t)) return '<em class="tc-b off">Dostęp wygasł</em>';
+  const d = daysLeft(t), trial = Date.parse(t.paid_until) - Date.parse(t.created_at || 0) <= TRIAL_DAYS * 864e5 + 36e5;
+  return `<em class="tc-b${d <= 5 ? ' soon' : ''}">${trial ? 'Okres próbny' : 'Opłacone'} · ${d} ${d === 1 ? 'dzień' : 'dni'}</em>`;
+}
+const NEW_TEAM_NOTE = '<p class="plan-new">30 dni za darmo, potem od 29 zł miesięcznie za całą ekipę (29 zł do 5 osób, 49 zł do 10, 79 zł powyżej). Płaci jedna osoba.</p>';
 function billStatus(t, n) {
   if (!billOn || !t) return '';
   if (t.free_forever) return 'Dostęp za darmo';
@@ -394,7 +420,7 @@ const APP_URL = location.origin + location.pathname;
   if (j) { LS.set('kis-join', j.toUpperCase()); history.replaceState(null, '', location.pathname + location.search) } }
 const teamErr = e => errText(e).replace(/^Coś poszło nie tak: /, '');
 async function loadTeams() {
-  let r = await sb.from('team_members').select('team_id,teams(id,name,code,owner,paid_until,free_forever)').eq('user_id', user.id);
+  let r = await sb.from('team_members').select('team_id,teams(id,name,code,owner,paid_until,free_forever,created_at)').eq('user_id', user.id);
   billOn = !r.error;
   if (r.error && /paid_until|free_forever/i.test(r.error.message || '')) r = await sb.from('team_members').select('team_id,teams(id,name,code,owner)').eq('user_id', user.id);
   if (r.error) {
@@ -427,7 +453,7 @@ function renderTeamUI() {
   chip.hidden = !(teamsOn && t);
   if (t) {
     const ini = t.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
-    chip.innerHTML = `<span class="tc-ic">${esc(ini)}</span><span><b>${esc(t.name)}</b><small>${teamIds.size} ${osoby(teamIds.size)} · kod ${esc(t.code)}</small></span><span class="tc-x">Zaproś ›</span>`;
+    chip.innerHTML = `<span class="tc-ic">${esc(ini)}</span><span><b>${esc(t.name)}</b><small>${teamIds.size} ${osoby(teamIds.size)} · kod ${esc(t.code)}</small>${chipBadge(t)}</span><span class="tc-x">Zaproś ›</span>`;
   }
   renderBill();
   $('t-ekipa-l').textContent = t ? (t.name.length > 13 ? t.name.slice(0, 12) + '…' : t.name) : 'Gruszczyńscy';
@@ -444,7 +470,7 @@ function renderTeamGate(msg = '') {
   showGate(`<div class="g-card"><h1>Twoja ekipa</h1>
     <p class="note" style="margin:0">Treningi, plan i ranking widzą tylko osoby z Twojej ekipy. Dołącz kodem od znajomych albo załóż nową ekipę.</p>
     <div class="tg-opt"><b>Mam kod od znajomych</b><form class="ts-f" id="tg-join"><input id="tg-code" maxlength="12" placeholder="np. K7M2QX" autocapitalize="characters" autocomplete="off" required><button class="pri">Dołącz</button></form></div>
-    <div class="tg-opt"><b>Zakładam nową ekipę</b><p class="note">Dostaniesz kod do rozesłania znajomym.</p><form class="ts-f" id="tg-new"><input id="tg-name" maxlength="40" placeholder="Nazwa, np. Siłka Mokotów" required><button class="pri">Stwórz</button></form></div>
+    <div class="tg-opt"><b>Zakładam nową ekipę</b><p class="note">Dostaniesz kod do rozesłania znajomym.</p>${NEW_TEAM_NOTE}<form class="ts-f" id="tg-new"><input id="tg-name" maxlength="40" placeholder="Nazwa, np. Siłka Mokotów" required><button class="pri">Stwórz</button></form></div>
     <p id="g-msg" class="note" role="status">${esc(msg)}</p><button type="button" class="g-link" id="tg-out">Wyloguj</button></div>`);
   const go = async (fn, created) => {
     $('g-msg').textContent = 'Chwila…';
@@ -469,10 +495,11 @@ function openTeamSheet(justCreated = false) {
     <div class="ts-code"><small>Kod zaproszenia do „${esc(t.name)}”</small><b>${esc(t.code)}</b>
       <div class="ts-row"><button type="button" class="pri" id="ts-share">Wyślij zaproszenie</button><button type="button" id="ts-copy">Kopiuj kod</button></div>
       ${own ? '<button type="button" class="g-link" id="ts-regen">Wygeneruj nowy kod (stary przestanie działać)</button>' : ''}</div>
-    ${billOn ? `<p class="ts-bill${teamActive(t) ? '' : ' off'}">${billStatus(t, teamIds.size)}</p>` : ''}
+    ${own ? '' : billOn && billStatus(t, teamIds.size) ? `<p class="ts-bill${teamActive(t) ? '' : ' off'}">${billStatus(t, teamIds.size)}</p>` : ''}
+    ${planCard(t)}
     <h3>Twoje ekipy</h3>${teams.map(x => `<button type="button" class="ts-team${x.id === team ? ' on' : ''}" data-tsw="${esc(x.id)}"><b>${esc(x.name)}</b><small>${x.id === team ? 'teraz' : 'przełącz'}</small></button>`).join('')}
     <h3>Dołącz do innej ekipy</h3><form class="ts-f" id="ts-join"><input id="ts-code" maxlength="12" placeholder="Kod od znajomych" autocapitalize="characters" autocomplete="off" required><button class="pri">Dołącz</button></form>
-    <h3>Załóż nową ekipę</h3><form class="ts-f" id="ts-new"><input id="ts-name" maxlength="40" placeholder="Nazwa ekipy" required><button class="pri">Stwórz</button></form>
+    <h3>Załóż nową ekipę</h3>${NEW_TEAM_NOTE}<form class="ts-f" id="ts-new"><input id="ts-name" maxlength="40" placeholder="Nazwa ekipy" required><button class="pri">Stwórz</button></form>
     <p id="ts-msg" class="note" role="status"></p>
     <button type="button" class="ts-leave" id="ts-leave">Wyjdź z ekipy „${esc(t.name)}”</button></div>`;
   el.hidden = false; document.body.classList.add('locked'); el.scrollTop = 0;

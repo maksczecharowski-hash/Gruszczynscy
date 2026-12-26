@@ -954,6 +954,33 @@ section[id^="v-"]:not([hidden]){animation:vIn .22s cubic-bezier(.2,.8,.2,1)}
 .adm-pay .adm-go{width:100%}
 .adm-cennik{color:var(--mute);font-size:13px;margin:10px 0 0}
 .adm-empty{text-align:center;padding:18px 0}
+
+/* Plan ekipy */
+.plan{margin:16px 0 6px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.plan-h{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.plan-h b{font:700 20px/1.1 "Barlow Condensed",sans-serif}
+.plan-pill{font-size:12px;font-weight:600;border-radius:999px;padding:4px 10px;background:#2e2f35}
+.plan.is-on .plan-pill{background:rgb(74 222 128/.14);color:#4ade80}
+.plan.is-trial .plan-pill{background:rgb(96 165 250/.15);color:#93c5fd}
+.plan.is-soon .plan-pill{background:rgb(255 204 77/.15);color:#ffcc4d}
+.plan.is-off{border-color:rgb(255 90 54/.4)}.plan.is-off .plan-pill{background:rgb(255 90 54/.16);color:var(--acc2)}
+.plan-s{margin:6px 0 0;color:var(--mute);font-size:14px}
+.plan-price{display:flex;align-items:center;gap:12px;margin:14px 0 10px}
+.plan-price b{font:700 44px/1 "Barlow Condensed",sans-serif}
+.plan-price span{color:var(--mute);font-size:13px;line-height:1.35}
+.plan-tiers{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.plan-tiers li{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);color:var(--mute);font-size:14px}
+.plan-tiers li b{margin-left:auto;color:var(--ink)}
+.plan-tiers li em{font-style:normal;font-size:11px;font-weight:600;background:#2e2f35;color:var(--ink);border-radius:999px;padding:2px 8px;order:2}
+.plan-tiers li.cur{color:var(--ink);font-weight:600}
+.plan-n{margin:10px 0 0;color:var(--mute);font-size:13px;line-height:1.45}
+.plan-pay{margin:10px 0 0;font-weight:600}
+.plan-reg{display:inline-block;margin-top:10px;color:var(--acc2);font-size:14px}
+.plan-new{margin:4px 0 10px;font-size:13px;color:var(--mute);line-height:1.45}
+.tc-b{display:inline-block;margin-top:4px;font-style:normal;font-size:11px;font-weight:600;border-radius:999px;padding:2px 8px;background:rgb(96 165 250/.15);color:#93c5fd}
+.tc-b.soon{background:rgb(255 204 77/.15);color:#ffcc4d}
+.tc-b.off{background:rgb(255 90 54/.16);color:var(--acc2)}
+.team-chip small+.tc-b{margin-left:0}
 </style>
 </head>
 <body>
