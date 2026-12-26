@@ -1033,19 +1033,35 @@ function renderWeek() {
     return `<button type="button" data-d="${k}" class="${k === today ? 'today' : ''}${k === selDay ? ' sel' : ''}${match ? ' match' : ''}" aria-pressed="${k === selDay}" aria-label="${esc(d.toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' }))}: ${people} ${osoby(people)}${match ? ', ktoś pokrywa się z Tobą' : ''}">${d.toLocaleDateString('pl-PL', { weekday: 'short' })}<b>${d.getDate()}</b><i>${people || ''}</i></button>`;
   }).join('');
 }
+// minione ogłoszenia znikają: dzień minął albo minęła godzina „do”
+const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes() };
+const alive = p => { const t = K.key(new Date()); return p.day > t || (p.day === t && span(p)[1] > nowMin()) };
+function bestTime(list) {
+  const people = new Map(); list.forEach(p => { if (!people.has(p.user_id)) people.set(p.user_id, []); people.get(p.user_id).push(span(p)) });
+  if (people.size < 2) return '';
+  let best = 0, segs = [];
+  for (let t = 0; t < 1440; t += 15) {
+    const n = [...people.values()].filter(sp => sp.some(([a, b]) => a <= t && b >= t + 15)).length;
+    if (n > best) { best = n; segs = [[t, t + 15]] } else if (n === best && n > 0) { const l = segs[segs.length - 1]; if (l && l[1] === t) l[1] = t + 15; else segs.push([t, t + 15]) }
+  }
+  if (best < 2) return '';
+  return `<div class="pl-best"><span>Najlepsza pora</span><b>${segs.map(([a, b]) => mHM(a) + '–' + mHM(b)).join(', ')}</b><small>${best} ${osoby(best)} naraz</small></div>`;
+}
 function planItem(p, ov) {
   const o = who(p.user_id), joins = (p.plan_joins || []).map(j => j.user_id);
   const mine = p.user_id === user.id, joined = joins.includes(user.id);
-  const meta = [gymsTxt(p.gym), p.note].filter(Boolean).map(esc).join(' · ');
-  const my = ov.filter(x => x.o.id === p.id);
-  return `<div class="pl-it${mine ? ' mine' : ''}"><div class="pl-time">${hm(p.start_time)}<small>do ${p.end_time ? hm(p.end_time) : '?'}</small></div>
-    <div class="pl-b"><button type="button" class="pl-who" data-prof="${esc(p.user_id)}">${avatar(o, plUrls.get(o.avatar_path))}${esc(mine ? 'Ty' : fullName(o))}</button>
-    <span class="kind">${esc(p.kind)}</span>
-    ${meta ? `<div class="pl-meta">${meta}</div>` : ''}
-    ${my.length ? `<div class="ov-tag">Pokrywa się z Tobą: ${my.map(x => mHM(x.s) + '–' + mHM(x.e) + (x.gym ? ' · ' + (x.cg.length === 1 ? x.cg[0] : 'wspólne siłownie') : '')).map(esc).join(', ')}</div>` : ''}
-    ${joins.length ? `<div class="pl-join">${joins.map(id => { const q = who(id); return avatar(q, plUrls.get(q.avatar_path)) }).join('')}<span style="margin-left:8px">Idzie z: ${joins.map(id => esc(who(id).first_name || '?')).join(', ')}</span></div>` : ''}
-    <div class="pl-act">${mine ? `<button type="button" data-ed="${esc(p.id)}">Edytuj</button><button type="button" data-rm="${esc(p.id)}">Usuń</button>`
-      : joined ? `<button type="button" data-lv="${esc(p.id)}">Rezygnuję</button>` : `<button type="button" class="go" data-jn="${esc(p.id)}">Dołączam</button>`}</div></div></div>`;
+  const my = ov.filter(x => x.o.id === p.id), [, e] = span(p), live = p.day === K.key(new Date()) && span(p)[0] <= nowMin();
+  return `<div class="pc${mine ? ' mine' : ''}${my.length ? ' ov' : ''}">
+    <div class="pc-time"><b>${hm(p.start_time)}</b><small>do ${mHM(e)}</small>${live ? '<em>teraz</em>' : ''}</div>
+    <div class="pc-body">
+      <button type="button" class="pc-who" data-prof="${esc(p.user_id)}">${avatar(o, plUrls.get(o.avatar_path), 'sm')}<b>${esc(mine ? 'Ty' : fullName(o))}</b></button>
+      <div class="pc-tags"><span>${esc(p.kind)}</span>${p.gym ? `<span>📍 ${esc(gymsTxt(p.gym))}</span>` : ''}</div>
+      ${p.note ? `<p class="pc-note">${esc(p.note)}</p>` : ''}
+      ${my.length ? `<p class="pc-ovt">Razem z Tobą: ${my.map(x => mHM(x.s) + '–' + mHM(x.e) + (x.gym ? ' · ' + (x.cg.length === 1 ? x.cg[0] : 'wspólna siłownia') : '')).map(esc).join(', ')}</p>` : ''}
+      ${joins.length ? `<p class="pc-join">${joins.map(id => { const q = who(id); return avatar(q, plUrls.get(q.avatar_path), 'xs') }).join('')}<span>Idzie: ${joins.map(id => esc(id === user.id ? 'Ty' : who(id).first_name || '?')).join(', ')}</span></p>` : ''}
+      <div class="pc-act">${mine ? `<button type="button" data-ed="${esc(p.id)}">Edytuj</button><button type="button" data-rm="${esc(p.id)}">Usuń</button>`
+        : joined ? `<button type="button" data-lv="${esc(p.id)}">Rezygnuję</button>` : `<button type="button" class="go" data-jn="${esc(p.id)}">Dołączam</button>`}</div>
+    </div></div>`;
 }
 function timeline(list) {
   if (!list.length) return '';
@@ -1103,7 +1119,7 @@ function renderPlans() {
   $('pl-list').innerHTML = `<div class="pl-dh"><h3>${esc(title)}<span>${list.length ? new Set(list.map(p => p.user_id)).size + ' ' + osoby(new Set(list.map(p => p.user_id)).size) : ''}</span></h3></div>
     <button type="button" class="pl-add" data-addday="${day}"${$('pl-f').hidden ? '' : ' hidden'}>+ Dodaj, kiedy możesz trenować</button>
     ${match}
-    ${list.length ? `<p class="lbl2" style="margin:18px 0 6px">Kto kiedy może</p>${timeline(list)}` : '<p class="empty">Nikt jeszcze nie wpisał czasu na ten dzień.</p>'}
+    ${list.length ? bestTime(list) : `<p class="empty">${day < K.key(new Date()) ? 'Ten dzień już minął. Minione plany znikają same.' : 'Nikt jeszcze nie wpisał czasu na ten dzień.'}</p>`}
     ${list.length ? '<div class="pl-day">' + list.slice().sort((a, b) => span(a)[0] - span(b)[0]).map(p => planItem(p, ov)).join('') + '</div>' : ''}`;
 }
 async function loadPlans() {
@@ -1121,13 +1137,14 @@ async function loadPlans() {
     if (pl.error) throw pl.error;
     if (pr.error) throw pr.error;
     profiles = new Map(pr.data.map(x => [x.id, x]));
-    plans = pl.data;
+    plans = pl.data.filter(alive);
     addKnownGyms(plans.flatMap(p => gymsOf(p.gym)));
     const need = pr.data.map(x => x.avatar_path).filter(x => x && !plUrls.has(x));
     if (need.length) (await signed(need)).forEach((v, k) => plUrls.set(k, v));
     renderPlans();
   } catch (e) { $('pl-list').innerHTML = `<p class="empty">${esc(errText(e))}</p>` }
 }
+setInterval(() => { if (view === 'plan' && plans.length && plans.some(p => !alive(p))) { plans = plans.filter(alive); renderPlans() } }, 60000);
 // formularz: kilka przedziałów naraz
 function slotRow(a, b) {
   return `<div class="slot"><input type="time" class="s-from" step="900" required value="${a}" aria-label="Od"><span>–</span><input type="time" class="s-to" step="900" required value="${b}" aria-label="Do"><button type="button" class="x s-rm" aria-label="Usuń przedział">×</button></div>`;
