@@ -62,9 +62,12 @@ async function signed(paths) {
 }
 const initials = p => (((p && p.first_name) || '?')[0] + ((p && p.last_name) || ' ')[0]).trim().toUpperCase();
 const avUrls = new Map(); // wszystkie podpisane adresy zdjęć (do miniatur przy polubieniach)
+const AV_COL = ['#3b6fb6', '#2f7d6d', '#8a4fb0', '#b5466b', '#a8622a', '#4f6b2f', '#5b5fc7', '#2c7a9e'];
+const avCol = p => { const k = String((p && (p.id || p.name || p.first_name)) || '?'); let h = 0; for (const c of k) h = (h * 31 + c.charCodeAt(0)) >>> 0; return AV_COL[h % AV_COL.length] };
 const avatar = (p, url, cls = '') => url
   ? `<img class="ava ${cls}" src="${esc(url)}" alt="">`
-  : `<span class="ava ${cls}">${esc(initials(p))}</span>`;
+  : `<span class="ava ${cls}" style="--av:${avCol(p)}">${esc(initials(p))}</span>`;
+const emptyState = (title, text, href, label) => `<div class="es"><b>${title}</b><p>${text}</p>${href ? `<a class="es-go" href="${href}">${label}</a>` : ''}</div>`;
 
 // ---------- ekran startowy (logowanie / rejestracja / profil) ----------
 const gate = $('gate');
@@ -555,8 +558,8 @@ const feedFrom = () => { const d = new Date(); d.setDate(d.getDate() - FEED_DAYS
 function renderFeed(rows, urls) {
   const note = '<p class="note feed-arch">Starsze niż tydzień treningi są w archiwum: stuknij w osobę, żeby zobaczyć całą jej historię.</p>';
   if (feedTab === 'meal' && !mealsOn) { $('team-feed').innerHTML = '<p class="empty">Posty z jedzeniem zadziałają po wklejeniu krótkiego SQL w Supabase (instrukcja w czacie).</p>'; return }
-  if (!rows.length && feedTab === 'meal') { $('team-feed').innerHTML = '<p class="empty">W ostatnim tygodniu nikt nie pokazał, co jadł. Zrób to w zakładce Posiłki: „Pokaż ekipie, co dziś jadłeś”.</p>'; return }
-  if (!rows.length) { $('team-feed').innerHTML = '<p class="empty">W ostatnim tygodniu nikt nic nie opublikował. Zapisz serie w zakładce Trening i kliknij „Opublikuj trening”.</p>' + note; return }
+  if (!rows.length && feedTab === 'meal') { $('team-feed').innerHTML = emptyState('Nikt jeszcze nie pochwalił się jedzeniem', 'W ostatnim tygodniu nikt nie pokazał, co jadł. Bądź pierwszy.', '#posilki', 'Pokaż, co dziś jadłeś'); return }
+  if (!rows.length) { $('team-feed').innerHTML = emptyState('Cisza na siłowni', 'W ostatnim tygodniu nikt nic nie opublikował. Zapisz serie i kliknij „Opublikuj trening”.', '#trening', 'Zacznij trening') + note; return }
   $('team-feed').innerHTML = `<h3 style="margin-top:16px">${feedTab === 'meal' ? 'Co jedli' : 'Ostatnie treningi'} <span>7 dni</span></h3>` + rows.map(w => postHTML(w, urls)).join('') + note;
 }
 const postCache = new Map();
