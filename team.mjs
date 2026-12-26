@@ -267,7 +267,7 @@ let teams = [], team = null, teamsOn = false, teamIds = new Set();
 const curTeam = () => teams.find(t => t.id === team) || null;
 
 // ---------- opłaty ekip ----------
-let billOn = false, payInfo = '', adminOn = false;
+let billOn = false, payInfo = '', adminOn = false, admReq = [];
 const PRICES = [[5, 29], [10, 49], [Infinity, 79]];
 const priceFor = n => PRICES.find(([m]) => n <= m)[1];
 const teamActive = t => !billOn || !t || t.free_forever || !t.paid_until || Date.parse(t.paid_until) > Date.now();
@@ -277,21 +277,71 @@ const payTxt = () => payInfo ? esc(payInfo) : 'Napisz do twórcy aplikacji, żeb
 
 const TRIAL_DAYS = 30;
 const tierName = n => n <= 5 ? 'do 5 osób' : n <= 10 ? 'do 10 osób' : 'powyżej 10 osób';
+const SIZES = [[5, 29, 'Do 5 osób'], [10, 49, 'Do 10 osób'], [0, 79, 'Bez limitu']];
+const PERIODS = [[1, '1 miesiąc', ''], [3, '3 miesiące', '−10%'], [12, '12 miesięcy', '2 mies. gratis']];
+const sizePrice = s => SIZES.find(x => x[0] === s)[1];
+const planPrice = (s, m) => Math.floor(sizePrice(s) * (m === 1 ? 10 : m === 3 ? 27 : 100) / 10);
+const autoSize = n => n <= 5 ? 5 : n <= 10 ? 10 : 0;
+const teamPrice = (t, n) => t && t.plan_size != null ? sizePrice(t.plan_size) : priceFor(n);
+const sizeName = s => s ? `do ${s} osób` : 'bez limitu';
+const monthsName = m => m === 1 ? '1 miesiąc' : m === 3 ? '3 miesiące' : '12 miesięcy';
+let planSel = null, planPending = null, planTeam = null;
 function planCard(t) {
   if (!billOn || !t || t.owner !== user.id) return '';
   if (t.free_forever) return `<div class="plan is-free"><div class="plan-h"><b>Plan ekipy</b><span class="plan-pill">Za darmo</span></div><p class="plan-s">Ta ekipa ma darmowy dostęp bez limitu.</p></div>`;
+  return `<div id="plan-box">${planInner(t)}</div>`;
+}
+function planInner(t) {
   const n = teamIds.size || 1, act = teamActive(t), d = daysLeft(t);
   const trial = Date.parse(t.paid_until) - Date.parse(t.created_at || 0) <= TRIAL_DAYS * 864e5 + 36e5;
   const [k, pill] = !act ? ['off', 'Wygasł'] : trial ? ['trial', 'Okres próbny'] : d <= 5 ? ['soon', 'Kończy się'] : ['on', 'Opłacony'];
   const status = !act ? `Dostęp wygasł ${dmy(t.paid_until)}.` : `${trial ? 'Za darmo' : 'Opłacone'} do ${dmy(t.paid_until)} · zostało ${d} ${d === 1 ? 'dzień' : 'dni'}.`;
-  const rows = PRICES.map(([m, p], i) => { const lo = i ? PRICES[i - 1][0] + 1 : 1, cur = priceFor(n) === p;
-    return `<li class="${cur ? 'cur' : ''}"><span>${m === Infinity ? `${lo}+ osób` : `${lo}–${m} osób`}</span><b>${p} zł</b>${cur ? '<em>Twoja ekipa</em>' : ''}</li>` }).join('');
-  return `<div class="plan is-${k}"><div class="plan-h"><b>Plan ekipy</b><span class="plan-pill">${pill}</span></div>
-    <p class="plan-s">${status}</p>
-    <div class="plan-price"><b>${priceFor(n)} zł</b><span>miesięcznie za całą ekipę<br>${n} ${osoby(n)} · ${tierName(n)}</span></div>
-    <ul class="plan-tiers">${rows}</ul>
-    <p class="plan-n">Płaci jedna osoba za wszystkich. Bez automatycznego odnawiania: jeśli nie zapłacisz, posty ekipy po prostu się wstrzymają, a dane zostaną.</p>
-    ${payInfo ? `<p class="plan-pay">${esc(payInfo)}</p>` : ''}<a class="plan-reg" href="regulamin.html" target="_blank" rel="noopener">Regulamin i cennik</a></div>`;
+  if (planTeam !== t.id) { planTeam = t.id; planSel = { size: t.plan_size != null && (t.plan_size === 0 || t.plan_size >= n) ? t.plan_size : autoSize(n), months: 1 }; }
+  const head = `<div class="plan-h"><b>Plan ekipy</b><span class="plan-pill">${pill}</span></div>
+    <p class="plan-s">${status}${t.plan_size != null ? ` Pakiet: ${sizeName(t.plan_size)} (${n}${t.plan_size ? '/' + t.plan_size : ''} ${osoby(n)}).` : ` W ekipie: ${n} ${osoby(n)}.`}</p>`;
+  if (planPending) {
+    const q = planPending;
+    return `<div class="plan is-${k}">${head}
+      <div class="plan-wait"><b>Zgłoszenie wysłane</b>
+        <p>${SIZES.find(x => x[0] === q.size)[2]} · ${monthsName(q.months)} · <b>${q.price} zł</b></p>
+        <p class="plan-wait-pay">${payInfo ? esc(payInfo) : 'Twórca aplikacji poda Ci, jak zapłacić.'}</p>
+        <p class="plan-n">Dostęp przedłużymy po otrzymaniu wpłaty (zwykle w ciągu doby). W tytule wpisz nazwę ekipy: „${esc(t.name)}”.</p>
+        <button type="button" class="plan-cancel" data-plcancel="${esc(q.id)}">Anuluj zgłoszenie</button></div>
+      <a class="plan-reg" href="regulamin.html" target="_blank" rel="noopener">Regulamin i cennik</a></div>`;
+  }
+  const s = planSel.size, m = planSel.months, total = planPrice(s, m), per = Math.round(total / m);
+  const until = new Date(Math.max(Date.parse(t.paid_until) || 0, Date.now())); until.setMonth(until.getMonth() + m);
+  const sizes = SIZES.map(([v, p, l]) => { const dis = v > 0 && n > v;
+    return `<button type="button" class="pl-opt${v === s ? ' on' : ''}" data-psize="${v}"${dis ? ' disabled' : ''} aria-pressed="${v === s}"><b>${l}</b><span>${p} zł/mies.</span>${dis ? '<em>za mało miejsc</em>' : ''}</button>` }).join('');
+  const periods = PERIODS.map(([v, l, tag]) => `<button type="button" class="pl-opt${v === m ? ' on' : ''}" data-pmon="${v}" aria-pressed="${v === m}"><b>${l}</b><span>${planPrice(s, v)} zł</span>${tag ? `<em class="save">${tag}</em>` : ''}</button>`).join('');
+  return `<div class="plan is-${k}">${head}
+    <p class="plan-lbl">Pakiet</p><div class="pl-grid">${sizes}</div>
+    <p class="plan-lbl">Okres</p><div class="pl-grid">${periods}</div>
+    <div class="plan-sum"><div><small>Do zapłaty</small><b>${total} zł</b><span>${m > 1 ? `${per} zł/mies. · ` : ''}dostęp do ${dmy(until.toISOString())}</span></div>
+      <button type="button" class="plan-go" id="plan-go">Wybieram ten plan</button></div>
+    <p class="plan-n">Płaci jedna osoba za całą ekipę. Bez automatycznego odnawiania: jeśli nie zapłacisz, posty ekipy się wstrzymają, a dane zostaną.${s ? ` Pakiet ${sizeName(s)} oznacza, że do ekipy nie dołączy więcej osób.` : ''}</p>
+    <p id="plan-msg" class="note" role="status"></p>
+    <a class="plan-reg" href="regulamin.html" target="_blank" rel="noopener">Regulamin i cennik</a></div>`;
+}
+async function bindPlan(t) {
+  const box = $('plan-box'); if (!box) return;
+  const draw = () => { box.innerHTML = planInner(t); wire() };
+  const wire = () => {
+    box.querySelectorAll('[data-psize]').forEach(b => b.onclick = () => { planSel.size = +b.dataset.psize; draw() });
+    box.querySelectorAll('[data-pmon]').forEach(b => b.onclick = () => { planSel.months = +b.dataset.pmon; draw() });
+    const go = $('plan-go');
+    if (go) go.onclick = async () => {
+      go.disabled = true; $('plan-msg').textContent = 'Wysyłam zgłoszenie…';
+      const r = await sb.rpc('request_plan', { tid: t.id, size: planSel.size, months: planSel.months });
+      if (r.error) { $('plan-msg').textContent = teamErr(r.error); go.disabled = false; return }
+      planPending = r.data; draw();
+    };
+    const c = box.querySelector('[data-plcancel]');
+    if (c) c.onclick = async () => { const r = await sb.rpc('cancel_plan_request', { rid: c.dataset.plcancel }); if (!r.error) { planPending = null; draw() } };
+  };
+  planPending = null; wire();
+  const r = await sb.from('plan_requests').select('id,size,months,price,status').eq('team_id', t.id).eq('status', 'pending').order('created_at', { ascending: false }).limit(1);
+  if (!r.error && r.data && r.data[0] && $('plan-box') === box) { planPending = r.data[0]; draw() }
 }
 function chipBadge(t) {
   if (!billOn || !t || t.owner !== user.id || t.free_forever) return '';
@@ -305,11 +355,11 @@ function billStatus(t, n) {
   if (t.free_forever) return 'Dostęp za darmo';
   if (!teamActive(t)) return 'Dostęp wygasł';
   if (t.owner !== user.id) return '';
-  return `Dostęp do ${dmy(t.paid_until)} · ${priceFor(n)} zł/mies.`;
+  return `Dostęp do ${dmy(t.paid_until)} · ${teamPrice(t, n)} zł/mies.`;
 }
 function billCard(t) {
   if (!billOn || !t || t.free_forever) return '';
-  const n = teamIds.size || 1, price = priceFor(n), own = t.owner === user.id;
+  const n = teamIds.size || 1, price = teamPrice(t, n), own = t.owner === user.id;
   const sw = teams.length > 1 ? '<button type="button" class="bill-sw" data-billsw="1">Przełącz na inną ekipę</button>' : '';
   if (!teamActive(t)) return own
     ? `<div class="bill bill-x" role="alert"><b>Dostęp ekipy „${esc(t.name)}” wygasł</b>
@@ -333,6 +383,7 @@ async function loadBillExtras() {
   const [s, a] = await Promise.all([sb.from('app_settings').select('v').eq('k', 'pay_info').maybeSingle(), sb.rpc('is_admin')]);
   if (!s.error && s.data) payInfo = s.data.v || '';
   adminOn = !a.error && a.data === true;
+  if (adminOn) { const q = await sb.rpc('admin_requests'); admReq = q.error ? [] : q.data || [] }
   renderBill(); renderAdminEntry();
 }
 let admRows = [], admFilter = 'all';
@@ -345,7 +396,7 @@ function admState(x) {
   if (left <= 5 * 864e5) return ['soon', 'Kończy się'];
   return ['on', 'Opłacona'];
 }
-function renderAdminEntry() { const b = $('adm-open'); if (b) b.hidden = !adminOn }
+function renderAdminEntry() { const b = $('adm-open'); if (!b) return; b.hidden = !adminOn; const s = b.querySelector('small'); if (s) s.textContent = admReq.length ? `${admReq.length} ${admReq.length === 1 ? 'zgłoszenie czeka' : 'zgłoszenia czekają'} na zatwierdzenie` : 'Ekipy, opłaty i instrukcja płatności'; b.classList.toggle('has-req', admReq.length > 0) }
 function openAdmin() {
   let el = $('adm');
   if (!el) { el = document.createElement('div'); el.id = 'adm'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Panel admina'); document.body.appendChild(el) }
@@ -355,16 +406,16 @@ function openAdmin() {
   loadAdmin();
 }
 async function loadAdmin() {
-  const r = await sb.rpc('admin_teams');
+  const [r, q] = await Promise.all([sb.rpc('admin_teams'), sb.rpc('admin_requests')]);
   if (r.error) { $('adm-body').innerHTML = `<p class="note">${esc(teamErr(r.error))}</p>`; return }
-  admRows = r.data || []; drawAdmin();
+  admRows = r.data || []; admReq = q.error ? [] : q.data || []; drawAdmin(); renderAdminEntry();
 }
 function drawAdmin() {
   const body = $('adm-body'); if (!body) return;
   const rows = admRows.map(x => ({ ...x, st: admState(x) }));
   const due = rows.filter(x => x.st[0] === 'off' || x.st[0] === 'soon' || (x.st[0] === 'trial' && Date.parse(x.paid_until) - Date.now() <= 5 * 864e5));
   const paying = rows.filter(x => x.st[0] === 'on' || x.st[0] === 'soon');
-  const mrr = paying.reduce((s, x) => s + priceFor(x.members), 0);
+  const mrr = paying.reduce((s, x) => s + teamPrice(x, x.members), 0);
   const list = admFilter === 'due' ? due : admFilter === 'free' ? rows.filter(x => x.st[0] === 'free') : rows;
   const card = x => {
     const [k, label] = x.st, left = Math.ceil((Date.parse(x.paid_until) - Date.now()) / 864e5);
@@ -374,7 +425,7 @@ function drawAdmin() {
     return `<article class="adm-card is-${k}">
       <div class="adm-r1"><span class="adm-av">${esc(ini)}</span><div class="adm-tt"><b>${esc(x.name)}</b><small>${IC('users')} ${x.members} ${osoby(x.members)}${x.owner_name ? ' · ' + esc(x.owner_name) : ''}</small></div><span class="adm-pill">${label}</span></div>
       <div class="adm-meter" aria-hidden="true"><i style="width:${pct}%"></i></div>
-      <div class="adm-r2"><span>${IC('calendar')} ${when}</span><span class="adm-price">${k === 'free' ? '0 zł' : priceFor(x.members) + ' zł/mies.'}</span></div>
+      <div class="adm-r2"><span>${IC('calendar')} ${when}</span><span class="adm-price">${k === 'free' ? '0 zł' : teamPrice(x, x.members) + ' zł/mies.'}</span></div>
       <div class="adm-acts">${k === 'free' ? '' : `<button type="button" class="adm-go" data-adx="${esc(x.id)}" data-d="30">${IC('plus')} Przedłuż o miesiąc</button>`}
         <button type="button" class="adm-more-b" data-admore="${esc(x.id)}" aria-expanded="false" aria-label="Więcej opcji dla ${esc(x.name)}">${IC('ellipsis')}</button></div>
       <div class="adm-more" id="am-${esc(x.id)}" hidden>
@@ -382,7 +433,12 @@ function drawAdmin() {
         <button type="button" data-adf="${esc(x.id)}" data-on="${x.free_forever ? 0 : 1}">${x.free_forever ? 'Wyłącz darmowy dostęp' : 'Ustaw za darmo'}</button></div>
     </article>`;
   };
-  body.innerHTML = `
+  const reqs = admReq.length ? `<section class="adm-req"><h3>${IC('clock')} Zgłoszenia do zatwierdzenia <span>${admReq.length}</span></h3>
+    ${admReq.map(q => `<article class="adm-q"><div class="adm-q-h"><b>${esc(q.team_name)}</b><span>${dmy(q.created_at)}</span></div>
+      <p>${SIZES.find(x => x[0] === q.size)[2]} · ${monthsName(q.months)} · ${q.members} ${osoby(q.members)}</p>
+      <div class="adm-q-p"><b>${q.price} zł</b><small>sprawdź, czy wpłata dotarła</small></div>
+      <div class="adm-acts"><button type="button" class="adm-go" data-aqok="${esc(q.id)}">${IC('check')} Wpłata jest, zatwierdź</button><button type="button" class="adm-more-b adm-q-no" data-aqno="${esc(q.id)}" aria-label="Odrzuć zgłoszenie ${esc(q.team_name)}">${IC('x')}</button></div></article>`).join('')}</section>` : '';
+  body.innerHTML = `${reqs}
     <div class="adm-stats">
       <div><small>Ekipy</small><b>${rows.length}</b></div>
       <div class="${due.length ? 'warn' : ''}"><small>Do opłacenia</small><b>${due.length}</b></div>
@@ -398,6 +454,12 @@ function drawAdmin() {
       <p class="adm-cennik">Cennik: do 5 osób 29 zł · do 10 osób 49 zł · powyżej 79 zł miesięcznie</p>
     </section>`;
   body.querySelectorAll('[data-afl]').forEach(b => b.onclick = () => { admFilter = b.dataset.afl; drawAdmin() });
+  body.querySelectorAll('[data-aqok],[data-aqno]').forEach(b => b.onclick = async () => {
+    const ok = !!b.dataset.aqok; if (!ok && !confirm('Odrzucić to zgłoszenie?')) return;
+    b.disabled = true; const q = await sb.rpc('admin_decide', { rid: b.dataset.aqok || b.dataset.aqno, approve: ok });
+    if (q.error) { toastMsg(teamErr(q.error)); b.disabled = false; return }
+    toastMsg(ok ? 'Zatwierdzone. Dostęp do ' + dmy(q.data) : 'Zgłoszenie odrzucone'); await loadAdmin(); loadTeams();
+  });
   body.querySelectorAll('[data-admore]').forEach(b => b.onclick = () => { const m = $('am-' + b.dataset.admore); m.hidden = !m.hidden; b.setAttribute('aria-expanded', String(!m.hidden)) });
   $('adm-pay-go').onclick = async () => {
     const v = $('adm-pay').value.trim(), q = await sb.rpc('admin_set_pay_info', { info: v });
@@ -413,6 +475,7 @@ function drawAdmin() {
     if (q.error) { $('adm-msg').textContent = teamErr(q.error); return } await loadAdmin(); loadTeams();
   });
 }
+$('set-btn').addEventListener('click', async () => { if (!adminOn) return; const q = await sb.rpc('admin_requests'); if (!q.error) { admReq = q.data || []; renderAdminEntry() } });
 document.addEventListener('click', e => { if (e.target.closest('#adm-open')) { const s = $('set-sheet'); if (s) s.hidden = true; openAdmin() } });
 const tq = q => (teamsOn && team ? q.eq('team_id', team) : q);
 const APP_URL = location.origin + location.pathname;
@@ -420,7 +483,7 @@ const APP_URL = location.origin + location.pathname;
   if (j) { LS.set('kis-join', j.toUpperCase()); history.replaceState(null, '', location.pathname + location.search) } }
 const teamErr = e => errText(e).replace(/^Coś poszło nie tak: /, '');
 async function loadTeams() {
-  let r = await sb.from('team_members').select('team_id,teams(id,name,code,owner,paid_until,free_forever,created_at)').eq('user_id', user.id);
+  let r = await sb.from('team_members').select('team_id,teams(id,name,code,owner,paid_until,free_forever,created_at,plan_size)').eq('user_id', user.id);
   billOn = !r.error;
   if (r.error && /paid_until|free_forever/i.test(r.error.message || '')) r = await sb.from('team_members').select('team_id,teams(id,name,code,owner)').eq('user_id', user.id);
   if (r.error) {
@@ -513,6 +576,7 @@ function openTeamSheet(justCreated = false) {
   };
   if (own) $('ts-regen').onclick = async () => { const r = await sb.rpc('regen_team_code', { tid: t.id }); if (r.error) { msg.textContent = teamErr(r.error); return } t.code = r.data; setTeam(t); renderTeamUI(); openTeamSheet() };
   el.querySelectorAll('[data-tsw]').forEach(b => b.onclick = async () => { if (b.dataset.tsw === team) return; team = b.dataset.tsw; LS.set('kis-team-' + user.id, team); await loadTeamMembers(); onTeamChange(); openTeamSheet() });
+  bindPlan(t);
   const act = async (fn, created) => { msg.textContent = 'Chwila…'; const r = await fn(); if (r.error) { msg.textContent = teamErr(r.error); return } setTeam(r.data); await loadTeamMembers(); onTeamChange(); openTeamSheet(created) };
   $('ts-join').onsubmit = e => { e.preventDefault(); act(() => sb.rpc('join_team', { join_code: $('ts-code').value })) };
   $('ts-new').onsubmit = e => { e.preventDefault(); act(() => sb.rpc('create_team', { team_name: $('ts-name').value }), true) };
