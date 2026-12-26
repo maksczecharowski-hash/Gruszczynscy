@@ -310,7 +310,7 @@ async function loadBillExtras() {
   renderBill(); renderAdminEntry();
 }
 let admRows = [], admFilter = 'all';
-const TRIAL_MS = 14 * 864e5 + 36e5;
+const TRIAL_MS = 30 * 864e5 + 36e5;
 function admState(x) {
   if (x.free_forever) return ['free', 'Darmowa'];
   const left = Date.parse(x.paid_until) - Date.now();

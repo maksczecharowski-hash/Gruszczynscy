@@ -1,11 +1,12 @@
--- Gruszczyńscy: płatny dostęp dla ekip (14 dni próbnych, potem opłata za ekipę miesięcznie).
+-- Gruszczyńscy: płatny dostęp dla ekip (30 dni próbnych, potem opłata za ekipę miesięcznie).
 -- Bezpieczne do uruchomienia wiele razy. Wymaga teams.sql.
 -- Administratora dopisuje się osobno: insert into public.app_admins(user_id) values ('<id konta>');
 
 -- 1) Stan opłaty ekipy
-alter table public.teams add column if not exists paid_until timestamptz default (now() + interval '14 days');
+alter table public.teams add column if not exists paid_until timestamptz default (now() + interval '30 days');
+alter table public.teams alter column paid_until set default (now() + interval '30 days');
 alter table public.teams add column if not exists free_forever boolean not null default false;
-update public.teams set paid_until = now() + interval '14 days' where paid_until is null;
+update public.teams set paid_until = now() + interval '30 days' where paid_until is null;
 
 -- Członkowie nie mogą sami zmienić opłaty: założyciel może zmieniać tylko nazwę.
 revoke update on public.teams from authenticated;
