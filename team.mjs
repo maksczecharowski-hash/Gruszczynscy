@@ -516,7 +516,7 @@ function renderTeamUI() {
   chip.hidden = !(teamsOn && t);
   if (t) {
     const ini = t.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
-    chip.innerHTML = `<span class="tc-ic">${esc(ini)}</span><span><b>${esc(t.name)}</b><small>${teamIds.size} ${osoby(teamIds.size)} · kod ${esc(t.code)}</small>${chipBadge(t)}</span><span class="tc-x">Zaproś ›</span>`;
+    chip.innerHTML = `<span class="tc-ic">${esc(ini)}</span><span><b>${esc(t.name)}</b><small>${teamIds.size} ${osoby(teamIds.size)}</small>${chipBadge(t)}</span><span class="tc-x">Zaproś ›</span>`;
   }
   renderBill();
   $('t-ekipa-l').textContent = t ? (t.name.length > 13 ? t.name.slice(0, 12) + '…' : t.name) : 'Gruszczyńscy';
@@ -547,7 +547,7 @@ function renderTeamGate(msg = '') {
   $('tg-new').onsubmit = e => { e.preventDefault(); go(() => sb.rpc('create_team', { team_name: $('tg-name').value }), true) };
   $('tg-out').onclick = () => sb.auth.signOut();
 }
-const inviteText = t => `Wbijaj do mojej ekipy „${t.name}” w Gruszczyńskich 💪\n${APP_URL}#join=${t.code}\nKod ekipy: ${t.code}\n\niPhone: otwórz link w Safari → Udostępnij → „Do ekranu początkowego”. Android: Chrome → ⋮ → „Zainstaluj aplikację”. Potem załóż konto.`;
+const inviteText = (t, tok) => `Wbijaj do mojej ekipy „${t.name}” w Gruszczyńskich 💪\n${APP_URL}#join=${tok}\n(link ważny 7 dni)\n\niPhone: otwórz link w Safari → Udostępnij → „Do ekranu początkowego”. Android: Chrome → ⋮ → „Zainstaluj aplikację”. Potem załóż konto.`;
 function openTeamSheet(justCreated = false) {
   let el = $('tsheet');
   if (!el) { el = document.createElement('div'); el.id = 'tsheet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Ekipa'); document.body.appendChild(el) }
@@ -555,9 +555,11 @@ function openTeamSheet(justCreated = false) {
   const own = t.owner === user.id;
   el.innerHTML = `<div class="ts-in"><div class="ts-top"><h2>Ekipa</h2><button type="button" class="sh-x" id="ts-x" aria-label="Zamknij">${IC('x')}</button></div>
     ${justCreated ? '<p class="note">Ekipa gotowa! Roześlij znajomym zaproszenie albo sam kod.</p>' : ''}
-    <div class="ts-code"><small>Kod zaproszenia do „${esc(t.name)}”</small><b>${esc(t.code)}</b>
+    <div class="ts-code"><small>Kod do „${esc(t.name)}” (dla osób obok Ciebie)</small><b id="ts-live" aria-live="polite">······</b>
+      <div class="ts-cd" aria-hidden="true"><i id="ts-bar"></i></div><p class="ts-cdt" id="ts-cdt">Ładuję kod…</p>
       <div class="ts-row"><button type="button" class="pri" id="ts-share">Wyślij zaproszenie</button><button type="button" id="ts-copy">Kopiuj kod</button></div>
-      ${own ? '<button type="button" class="g-link" id="ts-regen">Wygeneruj nowy kod (stary przestanie działać)</button>' : ''}</div>
+      <p class="ts-hint">Kod zmienia się co 2 minuty. Przez SMS albo Messenger wysyłaj zaproszenie: link działa 7 dni.</p>
+      ${own ? '<button type="button" class="g-link" id="ts-regen">Unieważnij wszystkie kody i linki</button>' : ''}</div>
     ${own ? '' : billOn && billStatus(t, teamIds.size) ? `<p class="ts-bill${teamActive(t) ? '' : ' off'}">${billStatus(t, teamIds.size)}</p>` : ''}
     ${planCard(t)}
     <h3>Twoje ekipy</h3>${teams.map(x => `<button type="button" class="ts-team${x.id === team ? ' on' : ''}" data-tsw="${esc(x.id)}"><b>${esc(x.name)}</b><small>${x.id === team ? 'teraz' : 'przełącz'}</small></button>`).join('')}
@@ -567,15 +569,45 @@ function openTeamSheet(justCreated = false) {
     <button type="button" class="ts-leave" id="ts-leave">Wyjdź z ekipy „${esc(t.name)}”</button></div>`;
   el.hidden = false; document.body.classList.add('locked'); el.scrollTop = 0;
   const msg = $('ts-msg'), close = () => { el.hidden = true; if (sheet.hidden) document.body.classList.remove('locked') };
-  $('ts-x').onclick = close;
-  $('ts-copy').onclick = async () => { try { await navigator.clipboard.writeText(t.code); msg.textContent = 'Skopiowano kod: ' + t.code } catch { msg.textContent = 'Kod: ' + t.code } };
+  let live = null, liveTimer = null;
+  const stopLive = () => { clearInterval(liveTimer); liveTimer = null };
+  const tick = () => {
+    if (!live || el.hidden || !$('ts-live')) { stopLive(); return }
+    const left = Math.max(0, Math.round((Date.parse(live.expires_at) - Date.now()) / 1000));
+    $('ts-bar').style.width = (left / 120 * 100) + '%';
+    $('ts-cdt').textContent = `Nowy kod za ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    if (left <= 0) loadLive();
+  };
+  const loadLive = async () => {
+    const r = await sb.rpc('current_team_code', { tid: t.id });
+    if (r.error || !r.data) { if ($('ts-cdt')) $('ts-cdt').textContent = 'Nie udało się pobrać kodu. Sprawdź internet.'; return }
+    live = r.data; if ($('ts-live')) $('ts-live').textContent = live.code;
+    if (!liveTimer) liveTimer = setInterval(tick, 1000); tick();
+  };
+  loadLive();
+  const invKey = 'kis-inv-' + t.id;
+  let inv = null; try { inv = JSON.parse(LS.get(invKey) || 'null') } catch {}
+  const getInvite = async () => {
+    if (inv && Date.parse(inv.expires_at) - Date.now() > 864e5) return inv;
+    const r = await sb.rpc('create_invite', { tid: t.id });
+    if (r.error) throw r.error;
+    inv = r.data; LS.set(invKey, JSON.stringify(inv)); return inv;
+  };
+  getInvite().catch(() => {});
+  $('ts-x').onclick = () => { stopLive(); close() };
+  $('ts-copy').onclick = async () => { if (!live) return; try { await navigator.clipboard.writeText(live.code); msg.textContent = 'Skopiowano kod: ' + live.code + ' (ważny do zmiany)' } catch { msg.textContent = 'Kod: ' + live.code } };
   $('ts-share').onclick = async () => {
-    const text = inviteText(t);
+    let i; try { i = await getInvite() } catch (e) { msg.textContent = teamErr(e); return }
+    const text = inviteText(t, i.token);
     try { if (navigator.share) { await navigator.share({ title: 'Gruszczyńscy', text }); return } } catch (e) { if (e && e.name === 'AbortError') return }
     try { await navigator.clipboard.writeText(text); msg.textContent = 'Skopiowano zaproszenie. Wklej je znajomym.' } catch { msg.textContent = text }
   };
-  if (own) $('ts-regen').onclick = async () => { const r = await sb.rpc('regen_team_code', { tid: t.id }); if (r.error) { msg.textContent = teamErr(r.error); return } t.code = r.data; setTeam(t); renderTeamUI(); openTeamSheet() };
-  el.querySelectorAll('[data-tsw]').forEach(b => b.onclick = async () => { if (b.dataset.tsw === team) return; team = b.dataset.tsw; LS.set('kis-team-' + user.id, team); await loadTeamMembers(); onTeamChange(); openTeamSheet() });
+  if (own) $('ts-regen').onclick = async () => {
+    if (!confirm('Unieważnić wszystkie kody i wysłane linki? Osoby, które już są w ekipie, zostaną.')) return;
+    const r = await sb.rpc('regen_team_code', { tid: t.id }); if (r.error) { msg.textContent = teamErr(r.error); return }
+    LS.set(invKey, null); inv = null; stopLive(); await loadLive(); getInvite().catch(() => {}); msg.textContent = 'Gotowe. Stare kody i linki już nie działają.';
+  };
+  el.querySelectorAll('[data-tsw]').forEach(b => b.onclick = async () => { if (b.dataset.tsw === team) return; stopLive(); team = b.dataset.tsw; LS.set('kis-team-' + user.id, team); await loadTeamMembers(); onTeamChange(); openTeamSheet() });
   bindPlan(t);
   const act = async (fn, created) => { msg.textContent = 'Chwila…'; const r = await fn(); if (r.error) { msg.textContent = teamErr(r.error); return } setTeam(r.data); await loadTeamMembers(); onTeamChange(); openTeamSheet(created) };
   $('ts-join').onsubmit = e => { e.preventDefault(); act(() => sb.rpc('join_team', { join_code: $('ts-code').value })) };
