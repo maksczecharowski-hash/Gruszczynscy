@@ -168,7 +168,7 @@ main.wrap{padding-top:12px}
 .d-tm{margin-top:12px}
 .qa{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
 .qa button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;min-height:76px;border:0;border-radius:14px;background:var(--card);color:var(--ink);font-size:12px;font-weight:600;line-height:1.2}
-.qa svg{width:26px;height:26px;color:var(--acc)}
+.qa svg{width:24px;height:24px;color:var(--ink);opacity:.9}
 #qa-msg{margin-top:8px}
 .dt{margin-top:18px}
 .dt-it{display:flex;align-items:center;gap:10px;width:100%;border:0;background:var(--card);border-radius:14px;padding:10px 12px;margin-top:8px;color:var(--ink);text-align:left}
@@ -218,7 +218,7 @@ html{scroll-padding-top:110px}
 .media-b.on{border-style:solid;border-color:var(--ink);background:rgb(255 255 255/.06)}
 #splash{position:fixed;inset:0;z-index:100;background:#111214;display:grid;place-items:center;cursor:pointer}
 #splash .sp-in{display:flex;flex-direction:column;align-items:center;gap:18px}
-#splash .sp-w{font:700 clamp(52px,15vw,84px)/1 "Barlow Condensed","Arial Narrow",sans-serif;color:#ff5a36;letter-spacing:.01em;display:flex;text-shadow:0 0 40px rgb(255 90 54/.35)}
+#splash .sp-w{font:700 clamp(52px,15vw,84px)/1 "Barlow Condensed","Arial Narrow",sans-serif;color:#ff5a36;letter-spacing:.01em;display:flex}
 #splash .sp-w span{display:inline-block;opacity:0;transform:translateY(38px) scale(.9);animation:spIn .55s cubic-bezier(.2,.9,.3,1.25) forwards;animation-delay:calc(var(--i) * 55ms + 120ms)}
 #splash .sp-bar{width:min(220px,60vw);height:4px;border-radius:2px;background:#2a2b30;overflow:hidden}
 #splash .sp-bar i{display:block;height:100%;width:0;background:#ff5a36;border-radius:2px;animation:spBar 1.6s .5s ease-in-out forwards}
@@ -327,7 +327,8 @@ body::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area
 .chips button small{color:var(--mute);margin-left:6px}
 .chips .lbl{flex:none;align-self:center;font-size:14px;color:var(--mute)}
 .grp{margin-top:22px}
-h3{display:flex;justify-content:space-between;gap:10px;font:700 22px/1.1 "Barlow Condensed",sans-serif;margin:0 0 6px;padding-bottom:6px;border-bottom:2px solid var(--ink)}
+h3{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font:700 22px/1.15 "Barlow Condensed",sans-serif;margin:0 0 10px;padding:0;border:0;letter-spacing:.005em}
+h3>span{font:600 13px/1.2 Barlow,system-ui,sans-serif;color:var(--mute);letter-spacing:0}
 h3 span{color:var(--mute);font-weight:600;font-size:18px}
 h2{font:700 30px/1.05 "Barlow Condensed",sans-serif;margin:36px 0 10px}
 .item{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);min-height:52px}
@@ -345,7 +346,7 @@ h2{font:700 30px/1.05 "Barlow Condensed",sans-serif;margin:36px 0 10px}
 .rest-pick button.on{border-color:transparent;background:var(--ink);color:var(--bg)}
 #rest-bar{position:fixed;left:10px;right:10px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:12;border-radius:16px;background:#26272c;box-shadow:0 10px 30px rgb(0 0 0/.5);overflow:hidden;cursor:default}
 #rest-bar[hidden]{display:none}
-#rest-bar .rb-fill{position:absolute;inset:0;background:rgb(255 90 54/.22);transform-origin:left;transform:scaleX(0);transition:transform .25s linear}
+#rest-bar .rb-fill{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--acc);transform-origin:left;transform:scaleX(0);transition:transform .25s linear}
 #rest-bar .rb-in{position:relative;display:flex;align-items:center;gap:6px;padding:8px 8px 8px 16px}
 #rest-bar .rb-l{font-size:13px;color:var(--mute);margin-right:2px}
 #rest-bar .rb-t{font:700 30px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;flex:1}
@@ -416,7 +417,7 @@ summary{font-weight:600;cursor:pointer;min-height:30px}
 .pl-days button b{font:700 22px/1 "Barlow Condensed",sans-serif;color:var(--ink)}
 .pl-days button i{font-style:normal;min-width:20px;height:20px;border-radius:10px;background:#2e2f35;color:var(--ink);font-size:12px;font-weight:600;display:grid;place-items:center;padding:0 5px}
 .pl-days button i:empty{visibility:hidden}
-.pl-days button.today{outline:2px solid var(--acc);outline-offset:-2px}
+.pl-days button.today:not(.sel){outline:1.5px solid rgb(255 255 255/.35);outline-offset:-1.5px}
 .pl-add{width:100%;min-height:52px;border-radius:12px;border:0;background:var(--acc-fill);color:#fff;font-weight:600;font-size:17px}
 #pl-f{margin-top:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;border:1px solid var(--line)}
 #pl-f[hidden],#pl-ui[hidden]{display:none}
@@ -489,7 +490,7 @@ summary{font-weight:600;cursor:pointer;min-height:30px}
 .pp-heat{position:relative;height:16px;margin-bottom:4px}
 .pp-heat i{position:absolute;top:0;bottom:0;background:rgb(255 255 255/var(--o));border-radius:3px;font-style:normal;font-size:10px;font-weight:700;color:#111;display:flex;align-items:center;justify-content:center}
 .pp-track{position:relative;height:58px;border-radius:10px;background-color:var(--bg);border:1.5px solid var(--line);touch-action:none;cursor:crosshair;background-image:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px calc(100% / var(--h,1)))}
-.pp-r{position:absolute;top:5px;bottom:5px;background:var(--acc-fill);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;cursor:grab;box-shadow:0 2px 10px rgb(255 90 54/.35)}
+.pp-r{position:absolute;top:5px;bottom:5px;background:var(--acc-fill);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;cursor:grab;box-shadow:0 2px 8px rgb(0 0 0/.45)}
 .pp-r span{pointer-events:none;padding:0 12px}
 .pp-r .pp-h{position:absolute;top:8px;bottom:8px;width:4px;border-radius:2px;background:rgb(255 255 255/.85);pointer-events:none}
 .pp-r .pp-h.l{left:4px}.pp-r .pp-h.r{right:4px}
@@ -817,7 +818,7 @@ body.locked{overflow:hidden}
 .pl-day{display:flex;flex-direction:column;gap:10px;margin-top:12px}
 .pc{display:flex;gap:12px;padding:14px;border-radius:18px;background:var(--card);border:1px solid var(--line)}
 .pc.mine{border-color:rgb(255 255 255/.32)}
-.pc.ov{box-shadow:inset 3px 0 0 var(--acc)}
+.pc.ov{border-color:rgb(255 90 54/.45);background:rgb(255 90 54/.05)}
 .pc-time{flex:0 0 62px;display:flex;flex-direction:column}
 .pc-time b{font:700 26px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
 .pc.mine .pc-time b{color:var(--acc)}
@@ -1018,11 +1019,23 @@ section[id^="v-"]:not([hidden]){animation:vIn .22s cubic-bezier(.2,.8,.2,1)}
 .ts-cdt{margin:6px 0 0;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
 .ts-hint{margin:12px 0 0;font-size:13px;color:var(--mute);line-height:1.45}
 @media(prefers-reduced-motion:reduce){.ts-cd i{transition:none}}
+
+/* Dopracowanie: powierzchnie przeglądarki, ikony w przyciskach */
+::selection{background:rgb(255 90 54/.35);color:var(--ink)}
+html{scrollbar-color:#3a3b41 transparent;accent-color:var(--acc)}
+input,textarea{caret-color:var(--acc)}
+a{text-underline-offset:3px}
+.dnav button .ic,.pl-nav button .ic{width:22px;height:22px;vertical-align:middle}
+.madd button,.drop-t,.again,.sess-new,.pl-add,.ed-add,#s-drop-add,#pl-addslot{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.ed-add .ic,#s-drop-add .ic,#pl-addslot .ic{width:18px;height:18px;flex:none}
+.madd button .ic,.drop-t .ic,.again .ic,.sess-new .ic,.pl-add .ic{width:18px;height:18px;flex:none}
+.card>h3:first-child,.set-sec>h3:first-child{margin-top:0}
 </style>
 </head>
 <body>
 <div id="splash" aria-hidden="true"><div class="sp-in"><img class="sp-logo" src="logo.svg" alt="" width="96" height="96"><div class="sp-w"><span style="--i:0">G</span><span style="--i:1">r</span><span style="--i:2">u</span><span style="--i:3">s</span><span style="--i:4">z</span><span style="--i:5">c</span><span style="--i:6">z</span><span style="--i:7">y</span><span style="--i:8">ń</span><span style="--i:9">s</span><span style="--i:10">c</span><span style="--i:11">y</span></div><div class="sp-bar"><i></i></div></div></div>
 <script>
+window.pl=(n,a,b,c)=>n===1?a:(n%10>=2&&n%10<=4&&(n%100<12||n%100>14))?b:c;
 window.IC=(()=>{const P={"dumbbell": "<path d=\"M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z\"/> <path d=\"m2.5 21.5 1.4-1.4\"/> <path d=\"m20.1 3.9 1.4-1.4\"/> <path d=\"M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z\"/> <path d=\"m9.6 14.4 4.8-4.8\"/>", "utensils": "<path d=\"M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2\"/> <path d=\"M7 2v20\"/> <path d=\"M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2zm0 0v7\"/>", "map-pin": "<path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\"/> <circle cx=\"12\" cy=\"10\" r=\"3\"/>", "trophy": "<path d=\"M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2\"/> <path d=\"M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2\"/> <path d=\"M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3\"/> <path d=\"M4 22h16\"/> <path d=\"M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z\"/> <path d=\"M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3\"/>", "crown": "<path d=\"M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z\"/> <path d=\"M5 21h14\"/>", "medal": "<path d=\"M7.21 15 2.66 7.14a2 2 0 0 1 .13-2.2L4.4 2.8A2 2 0 0 1 6 2h12a2 2 0 0 1 1.6.8l1.6 2.14a2 2 0 0 1 .14 2.2L16.79 15\"/> <path d=\"M11 12 5.12 2.2\"/> <path d=\"m13 12 5.88-9.8\"/> <path d=\"M8 7h8\"/> <circle cx=\"12\" cy=\"17\" r=\"5\"/> <path d=\"M12 18v-2h-.5\"/>", "search": "<path d=\"m21 21-4.34-4.34\"/> <circle cx=\"11\" cy=\"11\" r=\"8\"/>", "bell": "<path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/> <path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/>", "video": "<path d=\"m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5\"/> <rect x=\"2\" y=\"6\" width=\"14\" height=\"12\" rx=\"2\"/>", "camera": "<path d=\"M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z\"/> <circle cx=\"12\" cy=\"13\" r=\"3\"/>", "x": "<path d=\"M18 6 6 18\"/> <path d=\"m6 6 12 12\"/>", "users": "<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/> <path d=\"M16 3.128a4 4 0 0 1 0 7.744\"/> <path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/> <circle cx=\"9\" cy=\"7\" r=\"4\"/>", "calendar": "<path d=\"M8 2v3\"/> <path d=\"M16 2v3\"/> <rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/> <path d=\"M3 9h18\"/>", "chevron-right": "<path d=\"m9 18 6-6-6-6\"/>", "ellipsis": "<circle cx=\"12\" cy=\"12\" r=\"1\"/> <circle cx=\"19\" cy=\"12\" r=\"1\"/> <circle cx=\"5\" cy=\"12\" r=\"1\"/>", "shield-check": "<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"/> <path d=\"m9 12 2 2 4-4\"/>", "wallet": "<path d=\"M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1\"/> <path d=\"M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4\"/>", "clock": "<circle cx=\"12\" cy=\"12\" r=\"10\"/> <path d=\"M12 6v6l4 2\"/>", "plus": "<path d=\"M5 12h14\"/> <path d=\"M12 5v14\"/>", "check": "<path d=\"M20 6 9 17l-5-5\"/>"};return(n,c='ic')=>`<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[n]||''}</svg>`})();
 {const sp=document.getElementById('splash');let gone=false;const go=()=>{if(gone)return;gone=true;sp.classList.add('out');setTimeout(()=>sp.remove(),650)};setTimeout(go,matchMedia('(prefers-reduced-motion: reduce)').matches?900:2300);sp.addEventListener('click',go)}</script>
 <header class="hdr">
@@ -1036,7 +1049,7 @@ window.IC=(()=>{const P={"dumbbell": "<path d=\"M17.596 12.768a2 2 0 1 0 2.829-2
  </div>
 </header>
 <div id="daybar" class="wrap daybar">
-   <div class="dnav"><button id="prev" aria-label="Poprzedni dzień">‹</button><button id="today" class="dlabel" title="Wróć do dziś">Dziś</button><button id="next" aria-label="Następny dzień">›</button></div>
+   <div class="dnav"><button id="prev" aria-label="Poprzedni dzień"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><button id="today" class="dlabel" title="Wróć do dziś">Dziś</button><button id="next" aria-label="Następny dzień"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button></div>
 </div>
 
 <main class="wrap">
@@ -1066,7 +1079,7 @@ window.IC=(()=>{const P={"dumbbell": "<path d=\"M17.596 12.768a2 2 0 1 0 2.829-2
   <div class="macros" id="macros"></div>
   <button id="goals-btn" type="button" class="goals-btn">Ustaw swoje cele</button>
   </div>
-  <div class="madd"><button type="button" data-madd="scan">Skanuj kod</button><button type="button" data-madd="ai">Zdjęcie AI</button><button type="button" data-madd="man">+ Ręcznie</button></div>
+  <div class="madd"><button type="button" data-madd="scan"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 7v10"/><path d="M12 7v10"/><path d="M16 7v10"/></svg>Skanuj kod</button><button type="button" data-madd="ai"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/></svg>Zdjęcie AI</button><button type="button" data-madd="man"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Ręcznie</button></div>
   <div id="mf-wrap" hidden>
   <form id="mf" class="card" autocomplete="off">
    <button type="button" id="scan-btn" class="scan-btn"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 8v8M10 8v8M13 8v8M16.5 8v8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Skanuj kod kreskowy produktu</button>
@@ -1105,8 +1118,8 @@ window.IC=(()=>{const P={"dumbbell": "<path d=\"M17.596 12.768a2 2 0 1 0 2.829-2
    <label class="grow">Ćwiczenie<input id="s-ex" required placeholder="Stuknij i wybierz albo wpisz"></label>
    <label>Ciężar kg<input id="s-w" type="text" inputmode="decimal" autocomplete="off" min="0" step="any" placeholder="0"></label>
    <label>Powtórzenia<input id="s-r" type="number" inputmode="numeric" min="1" step="1" required></label>
-   <div class="drop-w"><button type="button" id="s-drop-t" class="drop-t" aria-pressed="false">⤵ Dropset</button>
-    <div id="s-drops" hidden><p class="note" style="margin:0">Zrzuty: od razu po serii, bez przerwy, z mniejszym ciężarem.</p><div id="s-drop-rows"></div><button type="button" id="s-drop-add" class="drop-add">+ Kolejny zrzut</button></div></div>
+   <div class="drop-w"><button type="button" id="s-drop-t" class="drop-t" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>Dropset</button>
+    <div id="s-drops" hidden><p class="note" style="margin:0">Zrzuty: od razu po serii, bez przerwy, z mniejszym ciężarem.</p><div id="s-drop-rows"></div><button type="button" id="s-drop-add" class="drop-add"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Kolejny zrzut</button></div></div>
    <div class="btns"><button type="submit" class="pri">Dodaj serię</button></div>
    <div class="rest-pick" id="rest-pick" role="group" aria-label="Przerwa po serii"><span>Przerwa po serii</span></div>
    <p id="s-hint" class="note"></p>
@@ -1180,13 +1193,13 @@ window.IC=(()=>{const P={"dumbbell": "<path d=\"M17.596 12.768a2 2 0 1 0 2.829-2
   <div id="pl-bill"></div>
   <p id="pl-off" class="note"></p>
   <div id="pl-ui">
-   <div class="pl-nav"><button id="pl-prev" type="button" aria-label="Poprzedni tydzień">‹</button><b id="pl-range"></b><button id="pl-next" type="button" aria-label="Następny tydzień">›</button></div>
+   <div class="pl-nav"><button id="pl-prev" type="button" aria-label="Poprzedni tydzień"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><b id="pl-range"></b><button id="pl-next" type="button" aria-label="Następny tydzień"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button></div>
    <div id="pl-days" class="pl-days"></div>
    <form id="pl-f" class="card" autocomplete="off" hidden>
     <p class="pub-h" id="pl-ft">Kiedy trenujesz?</p>
     <label class="grow">Dzień<input id="pl-day" type="date" required></label>
     <div class="grow"><span class="lbl2">Kiedy możesz? Przeciągnij palcem po osi</span><div id="pl-pick" class="pp"></div>
-     <details class="pp-man"><summary>Wpisz godziny ręcznie</summary><div id="pl-slots"></div><button type="button" id="pl-addslot" class="pick-b" style="margin-top:6px">+ Dodaj kolejny przedział</button></details></div>
+     <details class="pp-man"><summary>Wpisz godziny ręcznie</summary><div id="pl-slots"></div><button type="button" id="pl-addslot" class="pick-b" style="margin-top:6px"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Dodaj kolejny przedział</button></details></div>
     <label class="grow">Jaki trening<input id="pl-kind" maxlength="30" placeholder="Stuknij i wybierz, np. Push, BJJ, Bieganie"></label>
     <label class="grow">Siłownie / kluby (możesz wybrać kilka)<input id="pl-gym" maxlength="60" placeholder="Stuknij i wybierz albo wpisz"></label><div id="pl-gyms" class="gchs" aria-live="polite"></div>
     <label class="grow">Notatka (opcjonalnie)<input id="pl-note" maxlength="200" placeholder="np. szukam kogoś do asekuracji"></label>
@@ -1308,7 +1321,7 @@ function render(){
  const ss=dayAll.filter(s=>sn(s)===cur);
  const exs=[];ss.forEach(s=>{if(!exs.some(e=>norm(e)===norm(s.ex)))exs.push(s.ex)});
  const vol=ss.reduce((a,s)=>a+num(s.w)*num(s.r)+(s.drops||[]).reduce((b,d)=>b+num(d[0])*num(d[1]),0),0);
- $('tsum').innerHTML=ss.length?`<div class="stats"><div><b>${exs.length}</b>ćwiczeń</div><div><b>${ss.length}</b>serii</div><div><b>${fmt(vol)}</b>kg objętości</div></div>`:'';
+ $('tsum').innerHTML=ss.length?`<div class="stats"><div><b>${exs.length}</b>${pl(exs.length,'ćwiczenie','ćwiczenia','ćwiczeń')}</div><div><b>${ss.length}</b>${pl(ss.length,'seria','serie','serii')}</div><div><b>${fmt(vol)}</b>kg objętości</div></div>`:'';
  const multi=nums.length>1;
  const grp=(e,l)=>{
   const pr=Math.max(0,...all.filter(s=>norm(s.ex)===norm(e)).map(s=>num(s.w)));
@@ -1320,7 +1333,7 @@ function render(){
   return `<div class="grp wkx"><div class="wk-h"><b>${esc(e)}</b><span>${pr?'rekord '+f1(pr)+' kg':''}</span></div>${mv}
    <div class="wk-row wk-th"><span>Seria</span><span>Poprz.</span><span>kg</span><span>Powt.</span><span></span></div>
    ${l.map((s,i)=>`<div class="item set wk-row${s.drops&&s.drops.length?' drop':''}${num(s.w)&&num(s.w)>=pr?' top':''}" data-id="${esc(s.id)}"><span class="n">${i+1}</span><span class="pv">${pv(i)}</span><span class="kg">${num(s.w)?f1(num(s.w)):'BW'}</span><span class="rp">${fmt(num(s.r))}</span><button class="x" data-sdel aria-label="Usuń serię">${IC('x')}</button>${dropsTxt(s)}</div>`).join('')}
-   <button class="again" data-again="${esc(l[l.length-1].id)}">+ Seria jak ostatnia</button></div>`;
+   <button class="again" data-again="${esc(l[l.length-1].id)}">${IC('plus')}Seria jak ostatnia</button></div>`;
  };
  const blocks=nums.map(n=>{
   const l=dayAll.filter(s=>sn(s)===n),ex=[];l.forEach(s=>{if(!ex.some(e=>norm(e)===norm(s.ex)))ex.push(s.ex)});
@@ -1329,7 +1342,7 @@ function render(){
   return `<section class="sess${n===cur?' cur':''}"><div class="sess-h"><b>Trening ${n}</b>${n===cur?'<span>teraz zapisujesz tutaj</span>':`<button type="button" data-sess="${n}">Wróć do tego treningu</button>`}</div>${body}</section>`;
  }).join('');
  const seenIds=window.__seenSets;const dk=window.__seenDay===day;window.__seenDay=day;window.__seenSets=new Set(dayAll.map(s=>s.id));
- $('sets').innerHTML=(blocks||'<div class="es"><b>Dziś jeszcze bez serii</b><p>Wpisz ćwiczenie, ciężar i powtórzenia powyżej. Pierwsza seria uruchomi licznik.</p></div>')+(ss.length?`<button type="button" class="sess-new" id="sess-new">+ Kolejny trening dzisiaj</button>`:'');
+ $('sets').innerHTML=(blocks||'<div class="es"><b>Dziś jeszcze bez serii</b><p>Wpisz ćwiczenie, ciężar i powtórzenia powyżej. Pierwsza seria uruchomi licznik.</p></div>')+(ss.length?`<button type="button" class="sess-new" id="sess-new">${IC('plus')}Kolejny trening dzisiaj</button>`:'');
  if(seenIds&&dk)$('sets').querySelectorAll('.set[data-id]').forEach(r=>{if(!seenIds.has(r.dataset.id))r.classList.add('fresh')});
 
  const names=new Map();all.forEach(s=>names.set(norm(s.ex),s.ex));

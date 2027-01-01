@@ -1216,7 +1216,7 @@ ed.innerHTML = `<form class="ed-in" id="ed-f" autocomplete="off">
   </div>
   <h3>Serie</h3>
   <div id="ed-sets"></div>
-  <button type="button" class="ed-add" id="ed-add">+ Dodaj serię</button>
+  <button type="button" class="ed-add" id="ed-add">${IC('plus')}Dodaj serię</button>
   <p class="note" id="ed-msg" role="status"></p>
   <div class="ed-act"><button type="button" id="ed-cancel">Anuluj</button><button type="submit" class="pri" id="ed-go">Zapisz zmiany</button></div>
  </form>`;
@@ -1454,7 +1454,7 @@ function renderPlans() {
     }).join('')}</div>`;
   }
   $('pl-list').innerHTML = `<div class="pl-dh"><h3>${esc(title)}<span>${list.length ? new Set(list.map(p => p.user_id)).size + ' ' + osoby(new Set(list.map(p => p.user_id)).size) : ''}</span></h3></div>
-    <button type="button" class="pl-add" data-addday="${day}"${$('pl-f').hidden ? '' : ' hidden'}>+ Dodaj, kiedy możesz trenować</button>
+    <button type="button" class="pl-add" data-addday="${day}"${$('pl-f').hidden ? '' : ' hidden'}>${IC('plus')}Dodaj, kiedy możesz trenować</button>
     ${match}
     ${list.length ? bestTime(list) : `<p class="empty">${day < K.key(new Date()) ? 'Ten dzień już minął. Minione plany znikają same.' : 'Nikt jeszcze nie wpisał czasu na ten dzień.'}</p>`}
     ${list.length ? '<div class="pl-day">' + list.slice().sort((a, b) => span(a)[0] - span(b)[0]).map(p => planItem(p, ov)).join('') + '</div>' : ''}`;
