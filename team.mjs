@@ -479,8 +479,13 @@ $('set-btn').addEventListener('click', async () => { if (!adminOn) return; const
 document.addEventListener('click', e => { if (e.target.closest('#adm-open')) { const s = $('set-sheet'); if (s) s.hidden = true; openAdmin() } });
 const tq = q => (teamsOn && team ? q.eq('team_id', team) : q);
 const APP_URL = location.origin + location.pathname;
-{ const h = new URLSearchParams(location.hash.slice(1)), j = h.get('join');
-  if (j) { LS.set('kis-join', j.toUpperCase()); history.replaceState(null, '', location.pathname + location.search) } }
+function grabJoin() {
+  const j = new URLSearchParams(location.hash.slice(1)).get('join');
+  if (!j) return false;
+  LS.set('kis-join', j.toUpperCase()); history.replaceState(null, '', location.pathname + location.search); return true;
+}
+grabJoin();
+addEventListener('hashchange', () => { if (grabJoin() && user && me) loadTeams().then(() => onTeamChange()) });
 const teamErr = e => errText(e).replace(/^Coś poszło nie tak: /, '');
 async function loadTeams() {
   let r = await sb.from('team_members').select('team_id,teams(id,name,code,owner,paid_until,free_forever,created_at,plan_size)').eq('user_id', user.id);

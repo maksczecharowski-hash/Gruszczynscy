@@ -12,7 +12,7 @@ create or replace function public.rolling_code(secret text, win bigint) returns 
 $$ select string_agg(substr('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 1 + (get_byte(decode(md5(secret || ':' || win), 'hex'), i) % 32), 1), '' order by i)
    from generate_series(0, 5) i $$;
 create or replace function public.code_window() returns bigint
-  language sql stable as $$ select floor(extract(epoch from now()) / 120)::bigint $$;
+  language sql stable set search_path = public as $$ select floor(extract(epoch from now()) / 120)::bigint $$;
 
 -- Bieżący kod: tylko dla członków ekipy.
 create or replace function public.current_team_code(tid uuid) returns json
@@ -105,3 +105,6 @@ revoke execute on function public.current_team_code(uuid), public.create_invite(
 grant execute on function public.current_team_code(uuid), public.create_invite(uuid), public.join_team(text),
   public.regen_team_code(uuid), public.create_team(text) to authenticated;
 revoke execute on function public.rolling_code(text, bigint) from authenticated;
+
+-- Wyzwalacz Supabase włączający RLS w nowych tabelach nie powinien być wywoływalny z API.
+revoke execute on function public.rls_auto_enable() from public, anon, authenticated;
