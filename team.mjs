@@ -1098,8 +1098,8 @@ function renderPub() {
   }
   box2.hidden = exs.length < 2;
   const had = !!pubMap()[pubKey()], multi = K.sessCount && K.sessCount() > 1;
-  $('pub-h').textContent = (sets.length ? 'Pokaż ten trening ekipie' : 'Opublikuj trening') + (multi ? ` (Trening ${K.sess()})` : '');
-  $('pub-go').textContent = had ? (multi ? `Zaktualizuj post Treningu ${K.sess()}` : 'Zaktualizuj opublikowany trening') : 'Opublikuj trening';
+  $('pub-h').textContent = (sets.length ? 'Pokaż ten trening ekipie' : 'Opublikuj trening') + (multi ? ` (${K.sess()}. trening)` : '');
+  $('pub-go').textContent = had ? (multi ? `Zaktualizuj post z ${K.sess()}. treningu` : 'Zaktualizuj opublikowany trening') : 'Opublikuj trening';
   if (!$('pub-gym').value) $('pub-gym').value = LS.get('kis-gym') || '';
   renderPubKinds();
 }

@@ -362,10 +362,9 @@ body.resting #toast{bottom:calc(150px + env(safe-area-inset-bottom))}
 .sess.cur{border-color:rgb(255 255 255/.32)}
 .sess-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
 .sess-h b{font:700 22px/1 "Barlow Condensed",sans-serif}
-.sess-h span{font-size:13px;color:var(--acc2);font-weight:600}
+.sess-h span{font-size:13px;color:var(--mute);font-weight:600}
 .sess-h button,.mv button{min-height:34px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600;font-size:13px}
 .mv{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:2px 0 6px}
-.sess-new{display:block;width:100%;margin-top:14px;min-height:46px;border-radius:12px;border:1.5px dashed var(--line);background:none;color:var(--ink);font-weight:600;font-size:15px}
 .pub-exs{flex:1 1 100%}
 .pub-exs label{display:flex!important;flex-direction:row!important;align-items:center;gap:10px;min-height:44px;padding:0 4px;border-top:1px solid var(--line);font-size:15px;color:var(--ink)}
 .pub-exs label input{width:22px;height:22px;min-height:0;accent-color:var(--acc);flex:none}
@@ -1325,7 +1324,7 @@ function render(){
  const multi=nums.length>1;
  const grp=(e,l)=>{
   const pr=Math.max(0,...all.filter(s=>norm(s.ex)===norm(e)).map(s=>num(s.w)));
-  const mv=multi?`<div class="mv">Przenieś do: ${nums.filter(n=>n!==sn(l[0])).map(n=>`<button type="button" data-mv="${n}" data-ex="${esc(norm(e))}" data-from="${sn(l[0])}">Trening ${n}</button>`).join('')}</div>`:'';
+  const mv='';
   // poprzedni trening z tym ćwiczeniem: serie po kolei, do kolumny „Poprz.”
   const pd=all.filter(s=>norm(s.ex)===norm(e)&&s.date<day).map(s=>s.date).sort().pop();
   const prev=pd?all.filter(s=>norm(s.ex)===norm(e)&&s.date===pd).sort((a,b)=>a.t-b.t):[];
@@ -1339,10 +1338,11 @@ function render(){
   const l=dayAll.filter(s=>sn(s)===n),ex=[];l.forEach(s=>{if(!ex.some(e=>norm(e)===norm(s.ex)))ex.push(s.ex)});
   const body=ex.map(e=>grp(e,l.filter(s=>norm(s.ex)===norm(e)))).join('')||(n===cur?'<div class="es"><b>Dziś jeszcze bez serii</b><p>Wpisz ćwiczenie, ciężar i powtórzenia powyżej. Każda nowa seria pojawi się tutaj.</p></div>':'');
   if(!multi)return body;
-  return `<section class="sess${n===cur?' cur':''}"><div class="sess-h"><b>Trening ${n}</b>${n===cur?'<span>teraz zapisujesz tutaj</span>':`<button type="button" data-sess="${n}">Wróć do tego treningu</button>`}</div>${body}</section>`;
+  const t0=l.length?new Date(Math.min(...l.map(s=>s.t||0))):null,hm=t0&&t0.getTime()?`${t0.getHours()}:${String(t0.getMinutes()).padStart(2,'0')}`:'';
+  return `<section class="sess${n===cur?' cur':''}"><div class="sess-h"><b>${l.length?`${n}. trening`:'Nowy trening'}</b><span>${l.length?(hm?'start '+hm:''):'teraz'}</span></div>${body}</section>`;
  }).join('');
  const seenIds=window.__seenSets;const dk=window.__seenDay===day;window.__seenDay=day;window.__seenSets=new Set(dayAll.map(s=>s.id));
- $('sets').innerHTML=(blocks||'<div class="es"><b>Dziś jeszcze bez serii</b><p>Wpisz ćwiczenie, ciężar i powtórzenia powyżej. Pierwsza seria uruchomi licznik.</p></div>')+(ss.length?`<button type="button" class="sess-new" id="sess-new">${IC('plus')}Kolejny trening dzisiaj</button>`:'');
+ $('sets').innerHTML=(blocks||'<div class="es"><b>Dziś jeszcze bez serii</b><p>Wpisz ćwiczenie, ciężar i powtórzenia powyżej. Pierwsza seria uruchomi licznik.</p></div>');
  if(seenIds&&dk)$('sets').querySelectorAll('.set[data-id]').forEach(r=>{if(!seenIds.has(r.dataset.id))r.classList.add('fresh')});
 
  const names=new Map();all.forEach(s=>names.set(norm(s.ex),s.ex));
@@ -1455,9 +1455,6 @@ $('s-ex').addEventListener('input',hint);
 $('sets').addEventListener('click',e=>{
  const a=e.target.closest('[data-again]');
  if(a){const s=S.sets.get(a.dataset.again);if(s){const v={...s,id:uid(),date:day,t:Date.now()};delete v.n;const cs=curSess(day);if(cs>1)v.n=cs;put('sets',v);dispatchEvent(new CustomEvent('kis-set',{detail:v}))}return}
- if(e.target.closest('#sess-new')){setSess(day,maxSess(day)+1);render();$('s-ex').focus();return}
- const sb_=e.target.closest('[data-sess]');if(sb_){setSess(day,+sb_.dataset.sess);render();return}
- const mv=e.target.closest('[data-mv]');if(mv){const to=+mv.dataset.mv,from=+mv.dataset.from;[...S.sets.values()].filter(s=>s.date===day&&sn(s)===from&&norm(s.ex)===mv.dataset.ex).forEach(s=>{const v={...s};if(to>1)v.n=to;else delete v.n;put('sets',v)});return}
  const it=e.target.closest('.item');if(it&&e.target.closest('[data-sdel]'))del('sets',it.dataset.id);
 });
 
@@ -1467,7 +1464,7 @@ $('next').onclick=()=>{day=shift(day,1);render()};
 $('today').onclick=()=>{day=key(new Date());render()};
 
 function route(){const v={'#posilki':'posilki','#trening':'trening','#ekipa':'ekipa','#plan':'plan'}[location.hash]||'dzis';['dzis','posilki','trening','ekipa','plan'].forEach(x=>{$('v-'+x).hidden=x!==v;$('t-'+x).classList.toggle('on',x===v);if(x===v)$('t-'+x).setAttribute('aria-current','page');else $('t-'+x).removeAttribute('aria-current')});$('wk').hidden=v!=='posilki';$('daybar').hidden=!(v==='posilki'||v==='trening');if(v==='dzis'&&day!==key(new Date())){day=key(new Date());render()}if(route.last&&route.last!==v)scrollTo(0,0);route.last=v;dispatchEvent(new CustomEvent('kis-view',{detail:v}))}
-window.KIS={key,setGoals:g=>{Object.assign(S.cfg,g);saveCfg();fillCfg()},allWeights:()=>[...S.weights.values()],putWeight:(date,kg)=>{const o=[...S.weights.values()].find(x=>x.date===date);put('weights',{id:o?o.id:uid(),date,kg,t:Date.now()})},delWeight:id=>del('weights',id),exportData:()=>({meals:[...S.meals.values()],sets:[...S.sets.values()],weights:[...S.weights.values()],cfg:{...S.cfg},del:{...S.del}}),importData:d=>{S.weights=new Map((d.weights||[]).map(x=>[x.id,x]));S.meals=new Map((d.meals||[]).map(m=>[m.id,m]));S.sets=new Map((d.sets||[]).map(x=>[x.id,x]));S.cfg=Object.assign({goal:2500,prot:140,carb:0,fat:0},d.cfg||{});S.del=d.del||{};cache(true);fillCfg();render()},allSets:()=>[...S.sets.values()],goto:d=>{day=d;render();scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})},day:()=>day,dayMeals:()=>[...S.meals.values()].filter(m=>m.date===day).sort((a,b)=>TYPES.indexOf(a.type)-TYPES.indexOf(b.type)||a.t-b.t),goals:()=>({...S.cfg}),sess:()=>curSess(day),sessCount:()=>sessNums(day).length,sets:()=>[...S.sets.values()].filter(s=>s.date===day&&sn(s)===curSess(day)).sort((a,b)=>a.t-b.t),esc,f1,fmt,parse};
+window.KIS={key,setGoals:g=>{Object.assign(S.cfg,g);saveCfg();fillCfg()},allWeights:()=>[...S.weights.values()],putWeight:(date,kg)=>{const o=[...S.weights.values()].find(x=>x.date===date);put('weights',{id:o?o.id:uid(),date,kg,t:Date.now()})},delWeight:id=>del('weights',id),exportData:()=>({meals:[...S.meals.values()],sets:[...S.sets.values()],weights:[...S.weights.values()],cfg:{...S.cfg},del:{...S.del}}),importData:d=>{S.weights=new Map((d.weights||[]).map(x=>[x.id,x]));S.meals=new Map((d.meals||[]).map(m=>[m.id,m]));S.sets=new Map((d.sets||[]).map(x=>[x.id,x]));S.cfg=Object.assign({goal:2500,prot:140,carb:0,fat:0},d.cfg||{});S.del=d.del||{};cache(true);fillCfg();render()},allSets:()=>[...S.sets.values()],goto:d=>{day=d;render();scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})},day:()=>day,dayMeals:()=>[...S.meals.values()].filter(m=>m.date===day).sort((a,b)=>TYPES.indexOf(a.type)-TYPES.indexOf(b.type)||a.t-b.t),goals:()=>({...S.cfg}),sess:()=>curSess(day),sessCount:()=>sessNums(day).length,newSession:()=>{const c=curSess(day);if([...S.sets.values()].some(s=>s.date===day&&sn(s)===c)){setSess(day,maxSess(day)+1);render()}},dropEmptySession:()=>{const c=curSess(day);if(c>1&&![...S.sets.values()].some(s=>s.date===day&&sn(s)===c)){setSess(day,maxSess(day));render()}},sets:()=>[...S.sets.values()].filter(s=>s.date===day&&sn(s)===curSess(day)).sort((a,b)=>a.t-b.t),esc,f1,fmt,parse};
 new MutationObserver(()=>{$('d-mac').innerHTML=$('macros').innerHTML}).observe($('macros'),{childList:true,subtree:true});$('d-mac').innerHTML=$('macros').innerHTML;
 // formularz posiłku chowany pod przyciskami
 function openMeal(a){$('mf-wrap').hidden=false;if(a==='scan')$('scan-btn').click();else if(a==='ai'){if($('ai-row').hidden){$('sc-msg').textContent='Zdjęcia AI działają po zalogowaniu.';return}$('ai-photo-btn').click()}else{$('mf-wrap').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});setTimeout(()=>$('m-name').focus({preventScroll:true}),250)}}

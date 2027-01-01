@@ -70,13 +70,14 @@ document.addEventListener('click', e => {
   if (act === 'go') {
     LS.set('kis-timer', JSON.stringify({ start: Date.now(), day: K.key(new Date()) }));
     if (K.day() !== K.key(new Date())) K.goto(K.key(new Date()));
+    if (K.newSession) K.newSession();
     draw(); loop(); lockNote(run());
     if (home) location.hash = '#trening';
   } else if (act === 'lock') {
     Notification.requestPermission().then(() => { draw(); lockNote(run()) });
   } else if (act === 'x') {
     if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Na pewno anulować?'; return }
-    LS.set('kis-timer', null); draw(); loop(); clearNote();
+    LS.set('kis-timer', null); draw(); loop(); clearNote(); if (K.dropEmptySession) K.dropEmptySession();
   } else if (act === 'end') {
     const r = run(); if (!r) return;
     const m = Math.min(600, Math.max(1, Math.round((Date.now() - r.start) / 60000)));
